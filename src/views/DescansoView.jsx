@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { fmtLeft, fmtWhen, useNow } from '../components/ChipTimer'
 import { useFlows } from '../components/flows'
 import { Badge, Button, Card, Empty, Input, Modal } from '../components/ui'
-import { DEFAULT_SETTINGS, DESCANSO_ORIGENS, descansoAcabou, inDescanso, sourceOf } from '../lib/constants'
+import { celularLabel, DEFAULT_SETTINGS, DESCANSO_ORIGENS, descansoAcabou, inDescanso, sourceOf } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { EmailDoChip } from '../lib/emails'
 import { byChipNumber, cx, digits, fmtPhone } from '../lib/utils'
@@ -99,7 +99,7 @@ function DescansoCard({ c, now, onAjustar }) {
           <span className="font-semibold text-sm truncate">{c.nickname || 'Sem nome'}</span>
           <Badge tone={c.descanso_origem === 'caiu' ? 'red' : c.descanso_origem === 'chipflow' ? 'green' : 'sky'}>{o.icon} {o.label}</Badge>
         </div>
-        <div className="text-xs text-slate-400 font-mono mt-0.5">{fmtPhone(c.number)}<span className="font-sans"> · {sourceOf(c)}{c.celular && ` · 📱 ${c.celular}`}</span></div>
+        <div className="text-xs text-slate-400 font-mono mt-0.5">{fmtPhone(c.number)}<span className="font-sans"> · {sourceOf(c)}{c.celular && ` · 📱 ${celularLabel(c.celular)}`}</span></div>
         <EmailDoChip chip={c} />
       </button>
       <div className="mt-2.5">

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useFlows } from '../components/flows'
 import { Button, Card, Empty, Input, Select, StatusPill } from '../components/ui'
-import { baseStatus } from '../lib/constants'
+import { celularLabel, baseStatus } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { byChipNumber, digits, fmtPhone } from '../lib/utils'
 
@@ -54,7 +54,7 @@ export default function VistosView() {
                   </div>
                   <div className="text-xs text-slate-400 font-mono mt-0.5">{fmtPhone(c.number)}</div>
                   <div className="text-xs text-slate-400 mt-1">
-                    visto às <b className="text-slate-200">{hora(c.visto_em)}</b>{c.celular && <> · 📱 Celular {c.celular}</>}
+                    visto às <b className="text-slate-200">{hora(c.visto_em)}</b>{c.celular && <> · 📱 {celularLabel(c.celular)}</>}
                   </div>
                 </button>
                 <div className="flex items-center gap-2 mt-2">

@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { useFlows } from '../components/flows'
 import { Card, Empty, Input, Select, StrongTag } from '../components/ui'
-import { CHIPFLOW_ACCOUNTS, chipflowLabel, isQuebraGalho, STAGE, warmDays } from '../lib/constants'
+import { celularLabel, CHIPFLOW_ACCOUNTS, chipflowLabel, isQuebraGalho, STAGE, warmDays } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { EmailDoChip } from '../lib/emails'
 import { byChipNumber, digits, fmtPhone } from '../lib/utils'
@@ -53,7 +53,7 @@ export default function WarmingView() {
                     <span className="text-[11px] text-green-300 shrink-0">♨ {warmDays(c) != null ? `${warmDays(c)} dia(s) aquecendo` : (STAGE[c.stage] ?? 'Aquecendo')}</span>
                   </div>
                   {isQuebraGalho(c) && <span className="inline-block mt-0.5 rounded px-1.5 py-px text-[10px] font-semibold bg-teal-400/15 text-teal-300 ring-1 ring-teal-400/30">🔧 Quebra Galho</span>}
-                  <div className="text-xs text-slate-400 font-mono">{fmtPhone(c.number)}{c.celular && <span className="font-sans text-slate-300"> · 📱 Celular {c.celular}</span>}</div>
+                  <div className="text-xs text-slate-400 font-mono">{fmtPhone(c.number)}{c.celular && <span className="font-sans text-slate-300"> · 📱 {celularLabel(c.celular)}</span>}</div>
                   <EmailDoChip chip={c} />
                 </button>
               </Card>

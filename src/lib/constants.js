@@ -112,7 +112,25 @@ export const missingInLeona = (chip) =>
   chip.status === 'ativo' && chip.platform !== 'Chip Flow' && !chip.operation && !chip.connection_ref &&
   OPERATIONS.some((o) => o.label === sourceOf(chip))
 // Celular físico onde o chip está (preenchido à mão)
-export const CELULARES = ['A', 'B', 'C', 'D', 'E', 'F']
+// Aparelhos com vários WhatsApps Business (root ou vários perfis) — tracking_aparelhos_whatsapp de 08/12/2026
+export const APARELHOS = [
+  { value: 'G5s', label: 'Moto G5s', info: 'root · até 10 perfis' },
+  { value: 'e13', label: 'Moto e13', info: 'sem root · 4 perfis' },
+  { value: 'A05s', label: 'Galaxy A05s', info: 'sem root · até 3 WhatsApps' },
+  { value: 'A02', label: 'Galaxy A02', info: 'sem root · 1 WhatsApp' },
+]
+export const CELULARES = ['A', 'B', 'C', 'D', 'E', 'F', ...APARELHOS.map((a) => a.value)]
+/** "Celular A" para as letras; nome do aparelho para os novos (ex.: "Moto G5s") */
+export function celularLabel(v) {
+  if (!v) return ''
+  return APARELHOS.find((a) => a.value === v)?.label ?? 'Celular ' + v
+}
+/** opções do seletor de Celular: "—", letras e aparelhos com a capacidade */
+export const CELULAR_OPTIONS = [
+  { value: '', label: '—' },
+  ...CELULARES.filter((v) => !APARELHOS.some((a) => a.value === v)).map((v) => ({ value: v, label: 'Celular ' + v })),
+  ...APARELHOS.map((a) => ({ value: a.value, label: `${a.label} (${a.info})` })),
+]
 // faixa padrão pelo número do chip: 1–35 F · 36–74 A · 75–115 B · 116–165 C · 166–205 D · 206–246 E
 export const CELULAR_RANGES = [[1, 35, 'F'], [36, 74, 'A'], [75, 115, 'B'], [116, 165, 'C'], [166, 205, 'D'], [206, 246, 'E']]
 export function celularFor(nickname) {

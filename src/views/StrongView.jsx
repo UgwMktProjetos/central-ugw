@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react'
 import { useFlows } from '../components/flows'
 import { Card, Empty, Input, StrongTag } from '../components/ui'
-import { daysInLeona, isWarming, SOURCES, sourceOf, STRONG_DAYS } from '../lib/constants'
+import { celularLabel, daysInLeona, isWarming, SOURCES, sourceOf, STRONG_DAYS } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { EmailDoChip } from '../lib/emails'
 import { byChipNumber, digits, fmtPhone } from '../lib/utils'
@@ -45,7 +45,7 @@ export default function StrongView() {
                     <span className="flex items-center gap-1.5 min-w-0"><span className="font-semibold text-sm truncate">{c.nickname || 'Sem nome'}</span><StrongTag chip={c} /></span>
                     <span className="text-[11px] text-blue-300 shrink-0">💪 {isWarming(c) ? 'pronto no Chip Flow' : `${daysInLeona(c)} dias na Leona`}</span>
                   </div>
-                  <div className="text-xs text-slate-400 font-mono">{fmtPhone(c.number)}{c.celular && <span className="font-sans text-slate-300"> · 📱 Celular {c.celular}</span>}</div>
+                  <div className="text-xs text-slate-400 font-mono">{fmtPhone(c.number)}{c.celular && <span className="font-sans text-slate-300"> · 📱 {celularLabel(c.celular)}</span>}</div>
                   <EmailDoChip chip={c} />
                   {c.notes?.trim() && <div className="mt-1 text-xs text-slate-300 line-clamp-2">⚠ {c.notes.trim()}</div>}
                   {c.caracteristicas?.trim() && <div className="mt-1 text-xs text-sky-200/80 line-clamp-2">★ {c.caracteristicas.trim()}</div>}

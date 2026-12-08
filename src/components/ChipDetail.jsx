@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CELULARES, sourceOf, baseStatus, isQuebraGalho, isWarming, seenToday, warmDays } from '../lib/constants'
+import { CELULAR_OPTIONS, celularLabel, sourceOf, baseStatus, isQuebraGalho, isWarming, seenToday, warmDays } from '../lib/constants'
 import { EmailDoChip } from '../lib/emails'
 import { usePref } from '../lib/prefs'
 import { backend, IS_DEMO, useStore } from '../lib/store'
@@ -30,7 +30,7 @@ const FICHA = [
   { key: 'operation', label: 'Operação', get: (c) => sourceOf(c) },
   { key: 'offer', label: 'Oferta / Funil', get: (c) => c.offer },
   { key: 'wa_account', label: 'Conta WB', get: (c) => c.wa_account },
-  { key: 'celular', label: 'Celular', get: (c) => (c.celular ? 'Celular ' + c.celular : '') },
+  { key: 'celular', label: 'Celular', get: (c) => celularLabel(c.celular) },
   { key: 'whats', label: 'WhatsApp', get: (c) => (c.whats_atualizado === true ? '✅ Atualizado' : c.whats_atualizado === false ? '⚠️ Desatualizado' : '') },
   { key: 'assignee', label: 'Responsável', get: (c, d) => (c.assignee_id ? d.memberName(c.assignee_id) : '') },
   // tempo aquecendo (igual ao das abas ChipFlow / Quebra Galho); se já saiu do aquecimento, quantos dias aqueceu
@@ -148,7 +148,7 @@ export default function ChipDetail({ chip, onClose }) {
         </Field>
         <Field label="Celular">
           <Select value={chip.celular ?? ''} onChange={(e) => actions.updateChip(chip.id, { celular: e.target.value || null }, 'Celular atualizado')}
-            options={[{ value: '', label: '—' }, ...CELULARES.map((l) => ({ value: l, label: 'Celular ' + l }))]} />
+            options={CELULAR_OPTIONS} />
         </Field>
         <Field label="WhatsApp">
           <Select value={chip.whats_atualizado === true ? 'sim' : chip.whats_atualizado === false ? 'nao' : ''}

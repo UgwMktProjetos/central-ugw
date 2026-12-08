@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import ImportModal from '../components/ImportModal'
 import { useFlows } from '../components/flows'
 import { Button, Card, Input, Select, StatusPill, StrongTag } from '../components/ui'
-import { ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, sourceOf, STAGE, STATUS } from '../lib/constants'
+import { celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
 import { cx, daysSince, digits, downloadFile, fmtDate, fmtDateTime, fmtPhone, toCSV, todayISO } from '../lib/utils'
@@ -130,7 +130,7 @@ export default function NumbersView() {
           {r.c.status === 'estoque' && r.c.stage && r.c.stage !== 'aquecendo' && <span className="text-slate-400 text-xs">{STAGE[r.c.stage]}</span>}</span>
       ),
     },
-    { key: 'celular', label: 'Celular', render: (r) => (r.c.celular ? 'Celular ' + r.c.celular : blank(r.c)) },
+    { key: 'celular', label: 'Celular', render: (r) => (r.c.celular ? celularLabel(r.c.celular) : blank(r.c)) },
     {
       key: 'whats', label: 'WhatsApp', render: (r) => (
         <select value={whatsValue(r.c)} onClick={(e) => e.stopPropagation()} title="WhatsApp atualizado ou desatualizado"

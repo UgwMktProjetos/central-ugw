@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useFlows } from '../components/flows'
 import { Card, Empty, Input, Select } from '../components/ui'
-import { CHIPFLOW_ACCOUNTS, chipflowLabel, QUEBRA_MAX, QUEBRA_MIN, STAGE, warmDays } from '../lib/constants'
+import { celularLabel, CHIPFLOW_ACCOUNTS, chipflowLabel, QUEBRA_MAX, QUEBRA_MIN, STAGE, warmDays } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { EmailDoChip } from '../lib/emails'
 import { byChipNumber, digits, fmtPhone } from '../lib/utils'
@@ -51,7 +51,7 @@ export default function QuebraGalhoView() {
                     <span className="font-semibold text-sm truncate">{c.nickname || 'Sem nome'}</span>
                     <span className="text-[11px] text-teal-300 shrink-0">🔧 {warmDays(c) != null ? `${warmDays(c)} dia(s) aquecendo` : (STAGE[c.stage] ?? 'Aquecendo')}</span>
                   </div>
-                  <div className="text-xs text-slate-400 font-mono">{fmtPhone(c.number)}{c.celular && <span className="font-sans text-slate-300"> · 📱 Celular {c.celular}</span>}</div>
+                  <div className="text-xs text-slate-400 font-mono">{fmtPhone(c.number)}{c.celular && <span className="font-sans text-slate-300"> · 📱 {celularLabel(c.celular)}</span>}</div>
                   <EmailDoChip chip={c} />
                 </button>
               </Card>

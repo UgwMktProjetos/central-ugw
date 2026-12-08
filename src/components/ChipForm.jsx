@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CELULARES, STAGES } from '../lib/constants'
+import { CELULAR_OPTIONS, STAGES } from '../lib/constants'
 import { normalizePhone } from '../lib/importSheet'
 import { useStore } from '../lib/store'
 import { addDaysISO, digits, fmtPhone } from '../lib/utils'
@@ -72,7 +72,7 @@ export default function ChipForm({ chip, onClose, onSaved }) {
 
         {showStage && <Field label="Etapa (Estoque)"><Select value={f.stage} onChange={set('stage')} options={STAGES.map((s) => ({ value: s.key, label: s.label }))} /></Field>}
 
-        <Field label="Celular"><Select value={f.celular} onChange={set('celular')} options={[{ value: '', label: '—' }, ...CELULARES.map((l) => ({ value: l, label: 'Celular ' + l }))]} /></Field>
+        <Field label="Celular"><Select value={f.celular} onChange={set('celular')} options={CELULAR_OPTIONS} /></Field>
         <Field label="Conta WB"><Input value={f.wa_account} onChange={set('wa_account')} placeholder="WB 32" /></Field>
 
         {!isNew && (
