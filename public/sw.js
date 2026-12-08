@@ -1,6 +1,8 @@
 // Service worker — PWA instalável + notificações push
-const CACHE = 'cc-v2-ugw'
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo-ugw.png', '/favicon-64.png', '/icon-192.png', '/icon-512.png']
+// Caminhos relativos à pasta do app (registration.scope): funciona na raiz (Netlify) e em subpasta (GitHub Pages)
+const CACHE = 'cc-v3-ugw'
+const SHELL = ['./', './index.html', './manifest.webmanifest', './logo-ugw.png', './favicon-64.png', './icon-192.png', './icon-512.png']
+const abs = (u) => new URL(String(u || './').replace(/^\//, ''), self.registration.scope).href
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}))
@@ -18,7 +20,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('/index.html'))),
+      .catch(() => caches.match(e.request).then((r) => r || caches.match(abs('./index.html')))),
   )
 })
 
@@ -30,22 +32,22 @@ self.addEventListener('push', (e) => {
     tag: p.tag,
     renotify: true,
     requireInteraction: !!p.urgent,
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: abs('icon-192.png'),
+    badge: abs('icon-192.png'),
     vibrate: [300, 100, 300, 100, 300],
     silent: false,
-    data: { url: p.url || '/' },
+    data: { url: abs(p.url) },
   }))
 })
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
-  const url = e.notification.data?.url || '/'
+  const url = abs(e.notification.data?.url)
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const chip = new URL(url, location.origin).searchParams.get('chip')
+    const chip = new URL(url).searchParams.get('chip')
     for (const c of all) {
-      if (c.url.startsWith(location.origin)) { await c.focus(); if (chip) c.postMessage({ chip }); return }
+      if (c.url.startsWith(self.registration.scope)) { await c.focus(); if (chip) c.postMessage({ chip }); return }
     }
     await self.clients.openWindow(url)
   })())

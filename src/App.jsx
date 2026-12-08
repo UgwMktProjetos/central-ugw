@@ -119,7 +119,7 @@ function Splash() {
 function Logo({ className }) {
   return (
     <div className={cx('flex flex-col items-start gap-1.5', className)}>
-      <img src="/logo-ugw.png" alt="UGW Marketing" className="h-12 w-auto mix-blend-screen" />
+      <img src="logo-ugw.png" alt="UGW Marketing" className="h-12 w-auto mix-blend-screen" />
       <div className="text-[10px] font-semibold uppercase tracking-[0.3em] text-neutral-400">Central UGW</div>
     </div>
   )
@@ -345,7 +345,7 @@ function Shell() {
       <header className="sticky top-0 z-30 bg-[#000000]/90 backdrop-blur border-b border-white/5 pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-between gap-2 px-4 h-14">
           <div className="flex items-center gap-2 min-w-0">
-            <img src="/logo-ugw.png" alt="UGW" className="h-7 w-auto mix-blend-screen lg:hidden" />
+            <img src="logo-ugw.png" alt="UGW" className="h-7 w-auto mix-blend-screen lg:hidden" />
             <h1 className="font-semibold truncate">{title}</h1>
             {IS_DEMO && <span className="text-[10px] rounded bg-amber-400/15 text-amber-300 px-1.5 py-0.5">DEMO</span>}
           </div>

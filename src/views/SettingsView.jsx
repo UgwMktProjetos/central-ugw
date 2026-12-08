@@ -26,7 +26,7 @@ export default function SettingsView() {
 
   const [name, setName] = useState(derived.me?.name ?? '')
   const [perm, setPerm] = useState(notifPermission())
-  const invite = `${window.location.origin}/?convite=${data.settings.invite_code}`
+  const invite = `${window.location.origin}${window.location.pathname}?convite=${data.settings.invite_code}`
 
   async function enableNotif() {
     try {

@@ -48,7 +48,7 @@ export const supabaseBackend = {
   },
   // "Esqueci minha senha": o Supabase manda um link; ao abrir, a pessoa entra e o app pede a senha nova (?recuperar=1)
   async resetPassword(email) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/?recuperar=1' })
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname + '?recuperar=1' })
     if (error) throw new Error(authMsg(error))
   },
   async setPassword(password) {

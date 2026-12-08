@@ -5,7 +5,7 @@ let swReg = null
 export async function registerSW() {
   if (!('serviceWorker' in navigator)) return null
   try {
-    swReg = await navigator.serviceWorker.register('/sw.js')
+    swReg = await navigator.serviceWorker.register('sw.js')
     return swReg
   } catch { return null }
 }
@@ -35,9 +35,9 @@ export async function enableNotifications(saveSubscription) {
   return 'local'
 }
 
-export async function showLocalNotification(title, body, tag, url = '/') {
+export async function showLocalNotification(title, body, tag, url = './') {
   if (notifPermission() !== 'granted') return
-  const opts = { body, tag, renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', vibrate: [300, 100, 300, 100, 300], data: { url } }
+  const opts = { body, tag, renotify: true, icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [300, 100, 300, 100, 300], data: { url } }
   try {
     const reg = swReg ?? (await navigator.serviceWorker?.getRegistration())
     if (reg) return reg.showNotification(title, opts)
