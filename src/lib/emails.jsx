@@ -1,0 +1,245 @@
+// Painel "E-mails": endereços gerados num domínio próprio + caixa de entrada única (tabelas em supabase/sql/23_emails.sql).
+// Enquanto o banco não tiver as tabelas (prévia), tudo fica neste navegador com dados de exemplo.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { supabase } from './backendSupabase'
+import { IS_DEMO, useStore } from './store'
+import { uid } from './utils'
+
+const TABLES = ['email_dominios', 'email_caixas', 'email_mensagens']
+const LOCAL_KEY = 'cc-emails-previa-v1'
+
+// ------------------------------------------------------------------ código e plataforma
+export const PLATAFORMAS = {
+  meta: { label: 'Meta', icon: 'ⓕ', tone: 'sky' },
+  whatsapp: { label: 'WhatsApp', icon: '✆', tone: 'green' },
+  outro: { label: 'Outro', icon: '✉', tone: 'slate' },
+}
+
+export function plataformaDe(de = '', assunto = '') {
+  const s = (de + ' ' + assunto).toLowerCase()
+  if (/whatsapp/.test(s)) return 'whatsapp'
+  if (/facebook|facebookmail|instagram|meta\.com|\bmeta\b/.test(s)) return 'meta'
+  return 'outro'
+}
+
+/** acha o código de confirmação no assunto / texto (Meta manda "FB-12345", WhatsApp "123-456", outros 4 a 8 dígitos) */
+export function acharCodigo(assunto = '', texto = '') {
+  const tudo = `${assunto}\n${texto}`
+  const limpa = (c) => c.replace(/[\s-]/g, '')
+  let m = tudo.match(/\bFB-(\d{5,8})\b/)
+  if (m) return m[1]
+  m = tudo.match(/(c[oó]digo|code|c[oó]d\.?|pin)[^0-9\n]{0,60}(\d{3}[ -]\d{3}|\d{4,8})\b/i)
+  if (m) return limpa(m[2])
+  m = assunto.match(/\b(\d{3}[ -]\d{3}|\d{4,8})\b/)
+  if (m) return limpa(m[1])
+  m = texto.match(/\b(\d{3}-\d{3}|\d{6})\b/)
+  return m ? limpa(m[1]) : null
+}
+
+// ------------------------------------------------------------------ nomes com cara de gente
+const NOMES = ['ana', 'mariana', 'juliana', 'camila', 'fernanda', 'beatriz', 'larissa', 'amanda', 'bruna', 'leticia', 'carolina', 'gabriela', 'patricia', 'aline', 'renata', 'vanessa', 'tatiane', 'priscila', 'daniela', 'luana',
+  'lucas', 'gabriel', 'rafael', 'bruno', 'felipe', 'gustavo', 'thiago', 'rodrigo', 'diego', 'leonardo', 'matheus', 'pedro', 'vinicius', 'eduardo', 'marcelo', 'andre', 'ricardo', 'fabio', 'leandro', 'caio']
+const SOBRENOMES = ['silva', 'santos', 'oliveira', 'souza', 'rodrigues', 'ferreira', 'alves', 'pereira', 'lima', 'gomes', 'costa', 'ribeiro', 'martins', 'carvalho', 'almeida', 'lopes', 'soares', 'fernandes', 'vieira', 'barbosa',
+  'rocha', 'dias', 'nascimento', 'andrade', 'moreira', 'nunes', 'marques', 'machado', 'mendes', 'freitas', 'cardoso', 'ramos', 'goncalves', 'santana', 'teixeira', 'araujo', 'pinto', 'campos', 'moura', 'cavalcanti']
+const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const num = (min, max) => String(Math.floor(min + Math.random() * (max - min + 1)))
+
+export function nomeAleatorio() {
+  const n = pick(NOMES), s = pick(SOBRENOMES), s2 = pick(SOBRENOMES)
+  const formas = [
+    () => `${n}.${s}${num(10, 99)}`,
+    () => `${n}${s}${num(1, 999)}`,
+    () => `${n}_${s}`,
+    () => `${n}.${s}.${s2}`,
+    () => `${n[0]}${s}${num(70, 2005)}`,
+    () => `${n}${num(80, 2004)}`,
+  ]
+  return pick(formas)()
+}
+
+/** só letras minúsculas, números, ponto, traço e _ ; sem ponto no começo/fim */
+export const limparLocal = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+|[._-]+$/g, '').replace(/\.{2,}/g, '.')
+
+// ------------------------------------------------------------------ armazenamento
+async function q(p) { const { data, error } = await p; if (error) throw error; return data }
+const isMissingTable = (e) => /does not exist|schema cache|PGRST205|42P01|column .*emails/i.test(String(e?.message ?? e))
+
+function makeRemote() {
+  return {
+    local: false,
+    load(t) {
+      if (t === 'email_mensagens') return q(supabase.from(t).select('*').order('recebido_em', { ascending: false }).limit(3000))
+      return q(supabase.from(t).select('*').order('created_at'))
+    },
+    subscribe(fn) {
+      const ch = supabase.channel('emails-realtime')
+      TABLES.forEach((t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => fn(t)))
+      ch.subscribe()
+      return () => supabase.removeChannel(ch)
+    },
+    insert: (t, rows) => q(supabase.from(t).insert(rows).select()),
+    update: (t, id, patch) => q(supabase.from(t).update(patch).eq('id', id)),
+    updateMany: (t, ids, patch) => q(supabase.from(t).update(patch).in('id', ids)),
+    remove: (t, id) => q(supabase.from(t).delete().eq('id', id)),
+    setAccess: (target, allow) => q(supabase.rpc('set_emails_access', { target, allow })),
+  }
+}
+
+function localLoad() {
+  try { const db = JSON.parse(localStorage.getItem(LOCAL_KEY)); if (db) return db } catch { /* nada */ }
+  const db = exemplo(); localSave(db); return db
+}
+function localSave(db) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(db)) } catch { /* sem storage */ } }
+
+function makeLocal() {
+  const listeners = new Set()
+  const fire = (t) => listeners.forEach((fn) => fn(t))
+  const now = () => new Date().toISOString()
+  return {
+    local: true,
+    async load(t) { return structuredClone(localLoad()[t] ?? []) },
+    subscribe(fn) {
+      listeners.add(fn)
+      const onStorage = (e) => { if (e.key === LOCAL_KEY) fire('*') }
+      window.addEventListener('storage', onStorage)
+      return () => { listeners.delete(fn); window.removeEventListener('storage', onStorage) }
+    },
+    async insert(t, rows) {
+      const db = localLoad()
+      const list = [].concat(rows)
+      if (t === 'email_caixas') for (const r of list) if (db.email_caixas.some((c) => c.endereco === r.endereco)) throw new Error(`${r.endereco} já existe`)
+      if (t === 'email_dominios') for (const r of list) if (db.email_dominios.some((c) => c.dominio === r.dominio)) throw new Error(`${r.dominio} já está ligado`)
+      const out = list.map((r) => ({ id: uid(), created_at: now(), ...(t === 'email_mensagens' ? { lido: false, recebido_em: now() } : {}), ...(t === 'email_caixas' ? { arquivado: false } : {}), ...r }))
+      db[t] = [...db[t], ...out]; localSave(db); fire(t); return out
+    },
+    async update(t, id, patch) { const db = localLoad(); db[t] = db[t].map((r) => (r.id === id ? { ...r, ...patch } : r)); localSave(db); fire(t) },
+    async updateMany(t, ids, patch) { const s = new Set(ids); const db = localLoad(); db[t] = db[t].map((r) => (s.has(r.id) ? { ...r, ...patch } : r)); localSave(db); fire(t) },
+    async remove(t, id) { const db = localLoad(); db[t] = db[t].filter((r) => r.id !== id); localSave(db); fire(t) },
+    async setAccess() { throw new Error('Na prévia o acesso aos e-mails ainda não é salvo no banco.') },
+    async reset() { localStorage.removeItem(LOCAL_KEY); fire('*') },
+  }
+}
+
+// ------------------------------------------------------------------ contexto
+const Ctx = createContext(null)
+export const useEmails = () => useContext(Ctx)
+
+/** quem pode ver os e-mails (o banco confere de novo com is_emails()) */
+export function emailsAccess(me) {
+  if (IS_DEMO || !supabase) return true
+  if (!me) return false
+  if (me.emails === undefined) return true // tabelas ainda não criadas: cai na prévia local
+  return me.role === 'dono' || me.emails === true
+}
+
+export function EmailsProvider({ children }) {
+  const { derived, toast } = useStore()
+  const allowed = emailsAccess(derived?.me)
+  const [store, setStore] = useState(() => (IS_DEMO || !supabase ? makeLocal() : makeRemote()))
+  const [raw, setRaw] = useState(null)
+
+  const reload = useCallback(async (t) => {
+    const list = !t || t === '*' ? TABLES : [t]
+    try {
+      const res = await Promise.all(list.map((x) => store.load(x)))
+      setRaw((d) => ({ ...(d ?? {}), ...Object.fromEntries(list.map((x, i) => [x, res[i]])) }))
+    } catch (e) {
+      if (!store.local && isMissingTable(e)) setStore(makeLocal())
+      else toast?.(e.message || String(e), 'err', 6000)
+    }
+  }, [store, toast])
+
+  useEffect(() => {
+    if (!allowed) return
+    reload()
+    const timers = {}
+    return store.subscribe((t) => { clearTimeout(timers[t]); timers[t] = setTimeout(() => reload(t), 150) })
+  }, [allowed, store, reload])
+
+  const em = useMemo(() => {
+    if (!raw || TABLES.some((t) => !raw[t])) return null
+    const msgs = [...raw.email_mensagens].sort((a, b) => b.recebido_em.localeCompare(a.recebido_em))
+    const porEndereco = {}
+    for (const m of msgs) (porEndereco[m.para] ??= []).push(m)
+    return { dominios: raw.email_dominios, caixas: raw.email_caixas, mensagens: msgs, porEndereco }
+  }, [raw])
+
+  const run = useCallback(async (fn, ok) => {
+    try { const r = await fn(); if (ok) toast(ok); return r }
+    catch (e) { toast(e.message || String(e), 'err', 6000); throw e }
+  }, [toast])
+
+  const act = useMemo(() => ({
+    gerar: (rows, ok) => run(() => store.insert('email_caixas', rows).then((r) => { reload('email_caixas'); return r }), ok),
+    atualizarCaixa: (id, patch, ok = 'Salvo') => run(() => store.update('email_caixas', id, patch).then(() => reload('email_caixas')), ok),
+    excluirCaixa: (id) => run(() => store.remove('email_caixas', id).then(() => reload('email_caixas')), 'E-mail excluído'),
+    addDominio: (dominio) => run(() => store.insert('email_dominios', [{ dominio }]).then(() => reload('email_dominios')), 'Domínio adicionado'),
+    atualizarDominio: (id, patch) => run(() => store.update('email_dominios', id, patch).then(() => reload('email_dominios'))),
+    excluirDominio: (id) => run(() => store.remove('email_dominios', id).then(() => reload('email_dominios')), 'Domínio removido'),
+    marcarLido: (ids, lido = true) => ids.length && run(() => store.updateMany('email_mensagens', ids, { lido }).then(() => reload('email_mensagens'))),
+    excluirMsg: (id) => run(() => store.remove('email_mensagens', id).then(() => reload('email_mensagens')), 'Mensagem apagada'),
+    setAccess: (target, allow) => run(() => store.setAccess(target, allow), allow ? 'E-mails liberados' : 'Acesso aos e-mails retirado'),
+    /** prévia: finge que chegou um e-mail com código nesse endereço */
+    simular: (caixa) => run(() => store.insert('email_mensagens', [mensagemExemplo(caixa, 0)]).then(() => reload('email_mensagens')), 'Chegou um e-mail de teste'),
+    resetPrevia: () => run(() => store.reset().then(() => reload()), 'Prévia zerada'),
+  }), [run, store, reload])
+
+  const value = useMemo(() => ({ allowed, em, act, local: store.local }), [allowed, em, act, store.local])
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+// ------------------------------------------------------------------ exemplo (só na prévia)
+const DOMINIO_EX = 'seudominio.com'
+function mensagemExemplo(caixa, minutosAtras) {
+  const cod6 = num(100000, 999999), cod5 = num(10000, 99999)
+  const tipos = [
+    { de: 'security@facebookmail.com', de_nome: 'Facebook', assunto: `FB-${cod5} é seu código de confirmação`, texto: `Olá,\n\nAlguém tentou criar uma conta do Facebook com este e-mail. Use este código para confirmar:\n\nFB-${cod5}\n\nSe não foi você, ignore este e-mail.\n\nObrigado,\nEquipe do Facebook` },
+    { de: 'notification@facebookmail.com', de_nome: 'Meta for Business', assunto: 'Confirme seu e-mail no Gerenciador de Negócios', texto: `Seu código de confirmação é ${cod6}.\n\nDigite este código no Meta Business Suite para confirmar o e-mail da sua empresa.` },
+    { de: 'security@mail.instagram.com', de_nome: 'Instagram', assunto: `${cod6.slice(0, 3)} ${cod6.slice(3)} é seu código do Instagram`, texto: `Oi,\n\nUse o código ${cod6.slice(0, 3)} ${cod6.slice(3)} para confirmar seu e-mail.\n\nInstagram` },
+    { de: 'noreply@whatsapp.com', de_nome: 'WhatsApp', assunto: 'Código de verificação do WhatsApp', texto: `Seu código do WhatsApp: ${cod6.slice(0, 3)}-${cod6.slice(3)}\n\nNão compartilhe esse código com ninguém.` },
+    { de: 'business@whatsapp.com', de_nome: 'WhatsApp Business', assunto: 'Confirme o e-mail da sua conta comercial', texto: `Para confirmar o e-mail da sua conta do WhatsApp Business, digite o código ${cod6}.\n\nEle expira em 10 minutos.` },
+  ]
+  const t = pick(tipos)
+  const quando = new Date(Date.now() - minutosAtras * 60_000).toISOString()
+  return { id: uid(), caixa_id: caixa.id, para: caixa.endereco, ...t, codigo: acharCodigo(t.assunto, t.texto), plataforma: plataformaDe(t.de, t.assunto), lido: minutosAtras > 30, recebido_em: quando, created_at: quando }
+}
+
+function exemplo() {
+  const agora = Date.now()
+  const iso = (minAtras) => new Date(agora - minAtras * 60_000).toISOString()
+  const locais = ['mariana.souza84', 'lucas.ferreira27', 'camila_rocha', 'rafael.alves.lima', 'bsantos1998', 'juliana2001', 'thiago.martins52', 'fernanda.dias.costa']
+  const caixas = locais.map((l, i) => ({ id: uid(), endereco: `${l}@${DOMINIO_EX}`, dominio: DOMINIO_EX, chip_id: null, obs: i === 0 ? 'BM principal' : null, arquivado: false, created_at: iso(60 * 24 * (8 - i)) }))
+  const mensagens = []
+  const tempos = [2, 9, 26, 55, 80, 140, 200, 320, 600, 900, 1300, 1700, 2600, 3900]
+  tempos.forEach((m, i) => mensagens.push(mensagemExemplo(caixas[i % 6], m)))
+  // um e-mail sem código (aviso comum) e um para endereço que não foi gerado aqui
+  mensagens.push({ id: uid(), caixa_id: caixas[1].id, para: caixas[1].endereco, de: 'advertise-noreply@support.facebook.com', de_nome: 'Meta Ads', assunto: 'Sua conta de anúncios foi criada', texto: 'Parabéns! Sua conta de anúncios está pronta. Acesse o Gerenciador de Anúncios para criar sua primeira campanha.', codigo: null, plataforma: 'meta', lido: true, recebido_em: iso(400), created_at: iso(400) })
+  mensagens.push({ id: uid(), caixa_id: null, para: `contato@${DOMINIO_EX}`, de: 'noreply@whatsapp.com', de_nome: 'WhatsApp', assunto: 'Código de verificação do WhatsApp', texto: 'Seu código do WhatsApp: 552-901', codigo: '552901', plataforma: 'whatsapp', lido: false, recebido_em: iso(45), created_at: iso(45) })
+  return {
+    email_dominios: [{ id: uid(), dominio: DOMINIO_EX, ativo: true, created_at: iso(60 * 24 * 10) }],
+    email_caixas: caixas,
+    email_mensagens: mensagens,
+  }
+}
+
+/** E-mail(s) vinculado(s) ao chip — linha pequena abaixo do número. Só aparece para quem tem acesso aos e-mails. Clique copia. */
+export function EmailDoChip({ chip, className = '' }) {
+  const ctx = useContext(Ctx)
+  const { toast } = useStore()
+  const lista = ctx?.allowed && ctx.em ? ctx.em.caixas.filter((c) => c.chip_id === chip?.id && !c.arquivado) : []
+  if (!lista.length) return null
+  const copiar = async (e, txt) => {
+    e.stopPropagation()
+    try { await navigator.clipboard.writeText(txt) } catch { /* sem permissão: ignora */ }
+    toast?.('E-mail copiado ✓')
+  }
+  return (
+    <div className={'text-[11px] text-sky-300/80 truncate font-sans ' + className}>
+      {lista.map((c, i) => (
+        <span key={c.id} role="button" tabIndex={0} onClick={(e) => copiar(e, c.endereco)} onKeyDown={(e) => e.key === 'Enter' && copiar(e, c.endereco)} title="Copiar e-mail" className="cursor-pointer hover:text-sky-200 hover:underline">
+          {i ? ' · ' : '✉ '}{c.endereco}
+        </span>
+      ))}
+    </div>
+  )
+}

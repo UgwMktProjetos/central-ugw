@@ -1,0 +1,60 @@
+// Função "email-entrada" (colar no editor do painel do Supabase). Deixe 'Verify JWT' DESLIGADO.
+// Recebe o e-mail bruto que o Email Worker da Cloudflare manda (domínio com Email Routing "Catch-all" → Worker),
+// separa remetente / assunto / texto, acha o código (Meta / WhatsApp) e grava em public.email_mensagens.
+// Segredo (Edge Functions → Secrets): EMAIL_ENTRADA_SECRET — o mesmo valor da variável EMAIL_SECRET no Worker.
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
+import PostalMime from 'npm:postal-mime@2.3.2'
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+
+function plataformaDe(de = '', assunto = '') {
+  const s = (de + ' ' + assunto).toLowerCase()
+  if (/whatsapp/.test(s)) return 'whatsapp'
+  if (/facebook|facebookmail|instagram|meta\.com|\bmeta\b/.test(s)) return 'meta'
+  return 'outro'
+}
+
+// mesma regra do app (src/lib/emails.jsx)
+function acharCodigo(assunto = '', texto = '') {
+  const tudo = `${assunto}\n${texto}`
+  const limpa = (c: string) => c.replace(/[\s-]/g, '')
+  let m = tudo.match(/\bFB-(\d{5,8})\b/)
+  if (m) return m[1]
+  m = tudo.match(/(c[oó]digo|code|c[oó]d\.?|pin)[^0-9\n]{0,60}(\d{3}[ -]\d{3}|\d{4,8})\b/i)
+  if (m) return limpa(m[2])
+  m = assunto.match(/\b(\d{3}[ -]\d{3}|\d{4,8})\b/)
+  if (m) return limpa(m[1])
+  m = texto.match(/\b(\d{3}-\d{3}|\d{6})\b/)
+  return m ? limpa(m[1]) : null
+}
+
+const semHtml = (h: string) => h.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, '').replace(/<br\s*\/?>|<\/p>|<\/div>|<\/tr>/gi, '\n')
+  .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+  .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+
+Deno.serve(async (req) => {
+  try {
+    const secret = Deno.env.get('EMAIL_ENTRADA_SECRET')
+    if (!secret || req.headers.get('x-email-secret') !== secret) return json({ ok: false, erro: 'não autorizado' }, 401)
+    const raw = new Uint8Array(await req.arrayBuffer())
+    const email = await PostalMime.parse(raw)
+    const para = String(req.headers.get('x-para') || email.to?.[0]?.address || '').toLowerCase().trim()
+    const de = String(req.headers.get('x-de') || email.from?.address || '').toLowerCase()
+    const assunto = email.subject ?? ''
+    const html = email.html ? String(email.html).slice(0, 300_000) : null
+    const texto = (email.text?.trim() || (html ? semHtml(html) : '')).slice(0, 50_000)
+
+    const { data: caixa } = await admin.from('email_caixas').select('id').eq('endereco', para).maybeSingle()
+    const row = {
+      caixa_id: caixa?.id ?? null, para, de, de_nome: email.from?.name || null, assunto, texto, html,
+      codigo: acharCodigo(assunto, texto), plataforma: plataformaDe(de + ' ' + (email.from?.name ?? ''), assunto),
+      recebido_em: email.date ? new Date(email.date).toISOString() : new Date().toISOString(),
+    }
+    const { error } = await admin.from('email_mensagens').insert(row)
+    if (error) throw error
+    return json({ ok: true, para, codigo: row.codigo })
+  } catch (e) {
+    return json({ ok: false, erro: (e as Error).message }, 500)
+  }
+})

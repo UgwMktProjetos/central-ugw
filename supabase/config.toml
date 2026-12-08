@@ -1,0 +1,14 @@
+# As funções abaixo são chamadas pelo pg_cron / trigger / plataformas (sem login),
+# por isso a verificação de JWT fica desligada. Elas se protegem com
+# CRON_SECRET (header x-cron-secret) ou WEBHOOK_SECRET (?secret=).
+[functions.check-connections]
+verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
+
+[functions.daily-summary]
+verify_jwt = false
+
+[functions.connection-webhook]
+verify_jwt = false

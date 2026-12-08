@@ -1,0 +1,6 @@
+node_modules
+dist
+dist-online
+.netlify
+*.zip
+.claude/settings.local.json

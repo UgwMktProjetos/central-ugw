@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body { background: #0b0f17; -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior-y: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+input[type='date']::-webkit-calendar-picker-indicator { filter: invert(.7); }
+select option { background: #151c2b; }
