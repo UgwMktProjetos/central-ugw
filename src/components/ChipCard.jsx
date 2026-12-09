@@ -45,7 +45,7 @@ export function ChipBadges({ chip, className }) {
   const falta = missingFicha(chip)
   if (falta.length) out.push(<Badge key="ficha" tone="amber" title={'Entrou sozinho da plataforma. Falta: ' + falta.join(', ')}>⚠ completar ficha: {falta.join(', ')}</Badge>)
   // celular físico: em Desconectados / Restrição / Análise aparece sempre (é onde precisa achar o chip)
-  if (chip.celular) out.push(<Badge key="cel" tone={['desconectado', 'restricao', 'em_analise'].includes(chip.status) ? 'sky' : undefined}>📱 {celularLabel(chip.celular)}</Badge>)
+  if (chip.celular) out.push(<Badge key="cel" tone={['desconectado', 'restricao', 'em_analise'].includes(chip.status) ? 'sky' : undefined}>📱 {celularLabel(chip.celular)}{chip.wa_account ? ' · ' + chip.wa_account : ''}</Badge>)
   else if (['desconectado', 'restricao', 'em_analise'].includes(chip.status)) out.push(<Badge key="cel" title="Celular ainda não preenchido na ficha">📱 Celular ?</Badge>)
   // chip do Chip Flow que caiu / restrição / análise: quantos dias tinha aquecido
   if (chip.platform === 'Chip Flow' && ['desconectado', 'restricao', 'em_analise'].includes(chip.status) && warmDays(chip) != null) {

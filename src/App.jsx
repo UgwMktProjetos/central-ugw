@@ -13,6 +13,7 @@ import WarmingView from './views/WarmingView'
 import StrongView from './views/StrongView'
 import QuebraGalhoView from './views/QuebraGalhoView'
 import DescansoView from './views/DescansoView'
+import DescansandoView from './views/DescansandoView'
 import SettingsView from './views/SettingsView'
 import VistosView from './views/VistosView'
 import EmailsView from './views/EmailsView'
@@ -22,6 +23,8 @@ import LeonaErrosView from './views/LeonaErrosView'
 import { AgendaProvider, useAgenda } from './lib/agenda'
 import AgendaView from './views/AgendaView'
 import PostitsView from './views/PostitsView'
+import TestesConexaoView from './views/TestesConexaoView'
+import { TestesProvider } from './lib/testes'
 import { FinanceProvider, useFinance } from './lib/finance'
 import { usePref } from './lib/prefs'
 import VisaoGeral from './views/finance/VisaoGeral'
@@ -109,7 +112,7 @@ function NewPassword() {
 function Loaded() {
   const { data } = useStore()
   if (!data) return <Splash />
-  return <FinanceProvider><EmailsProvider><LeonaErrosProvider><AgendaProvider><FlowsProvider><Shell /></FlowsProvider></AgendaProvider></LeonaErrosProvider></EmailsProvider></FinanceProvider>
+  return <FinanceProvider><EmailsProvider><LeonaErrosProvider><AgendaProvider><TestesProvider><FlowsProvider><Shell /></FlowsProvider></TestesProvider></AgendaProvider></LeonaErrosProvider></EmailsProvider></FinanceProvider>
 }
 
 function Splash() {
@@ -209,6 +212,7 @@ const NAV = [
   { key: 'inicio', label: 'Início', title: 'Visão Geral da UGW', icon: '◎', area: 'ugw', prim: true },
   { key: 'agenda', label: 'Agenda', title: 'Agenda da UGW', icon: '▦', area: 'ugw', prim: true },
   { key: 'notas', label: 'Anotações', title: 'Minhas Anotações', icon: '✎', area: 'ugw', prim: true },
+  { key: 'testes', label: 'Testes de Conexão', title: 'Testes de Conexão', icon: '⚡', area: 'ugw', grupo: 'notas' },
   { key: 'faturamento', label: 'Fatur.', title: 'Faturamento Diário', icon: '$', area: 'ugw', fin: true, prim: true },
   { key: 'banco', label: 'Conta Simples', title: 'Conta Simples', icon: '⌂', area: 'ugw', fin: true },
   { key: 'lancamentos', label: 'Entradas e Saídas', title: 'Entradas e Saídas', icon: '⇅', area: 'ugw', fin: true },
@@ -216,7 +220,9 @@ const NAV = [
   { key: 'lucro', label: 'Lucro', title: 'Distribuição de Lucro', icon: '÷', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'caixa', label: 'Caixa', title: 'Caixa', icon: '▣', area: 'ugw', fin: true },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
+  { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
   { key: 'chips', label: 'Chips', icon: '▤', prim: true },
+  { key: 'descansando', label: 'Descansando', title: 'Chips Descansando', icon: '☾' },
   { key: 'descanso', label: 'Descanso', title: 'Chips em Descanso', icon: '◐', grupo: 'leona' },
   { key: 'aquecimento', label: 'ChipFlow', title: 'ChipFlow', icon: '♨' },
   { key: 'quebra', label: 'Quebra Galho', title: 'Quebra Galho', icon: '⚒', grupo: 'aquecimento' },
@@ -235,13 +241,13 @@ const ABAS = {
   leona: [['chips/ativo', 'Leona', 'bg-purple-500'], ['descanso', 'Descanso', 'bg-indigo-400'], ['quedas', 'Caídos', 'bg-red-500']],
   aquecimento: [['aquecimento', 'Aquecendo', 'bg-green-500'], ['quebra', 'Quebra Galho', 'bg-teal-400'], ['fortes', 'Chips Fortes', 'bg-blue-500']],
   historico: [['historico', 'Todos os Eventos'], ['vistos', 'Vistos Hoje']],
+  notas: [['notas', 'Minhas Anotações'], ['testes', 'Testes de Conexão']],
   faturamento: [['faturamento', 'Diário'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
 }
 const grupoDe = (view) => NAV.find((n) => n.key === view)?.grupo ?? view
 
 function parseHash() {
   let [, view = 'inicio', status = 'ativo'] = window.location.hash.split('/')
-  if (view === 'numeros') view = 'painel' // Todos os Números agora fica dentro do Painel
   return { view: NAV.some((n) => n.key === view) ? view : 'inicio', status: STATUSES.some((s) => s.key === status) || status === DISCARDED.key ? status : 'ativo' }
 }
 
@@ -305,7 +311,7 @@ function Shell() {
         <SideItem active={route.view === 'inicio'} onClick={() => nav('inicio')} icon="◎" label="Visão Geral" />
         <Pasta label="Organização" open={pastas?.org ?? true} onToggle={() => togglePasta('org')} hot={minhasHoje}>
           <SideItem active={route.view === 'agenda'} onClick={() => nav('agenda')} icon="▦" label="Agenda" count={minhasHoje || null} hot hotCls="bg-orange-500 text-black" />
-          <SideItem active={route.view === 'notas'} onClick={() => nav('notas')} icon="✎" label="Minhas Anotações" />
+          <SideItem active={grupo === 'notas'} onClick={() => nav('notas')} icon="✎" label="Anotações" />
         </Pasta>
         {finOk && (
           <Pasta label="Financeiro" open={pastas?.fin ?? true} onToggle={() => togglePasta('fin')}>
@@ -317,6 +323,7 @@ function Shell() {
         )}
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
+        <SideItem active={route.view === 'numeros'} onClick={() => nav('numeros')} icon="▤" label="Todos os Números" />
         <div className="text-[10px] uppercase tracking-wider text-slate-500 px-3 mt-3 mb-1">Plataformas</div>
         {/* Leona (com Descanso e Caídos nas abas de cima), ChipFlow (Aquecendo, Quebra Galho, Chips Fortes) e Status */}
         <SideItem active={grupo === 'leona'} onClick={() => goStatus('ativo')}
@@ -327,9 +334,11 @@ function Shell() {
         <SideItem active={grupo === 'status'} onClick={() => goStatus(urgent ? 'desconectado' : 'restricao')}
           icon={<span className="h-2.5 w-2.5 rounded-full inline-block bg-white" />} label="Status"
           count={urgent || nStatus} hot={urgent > 0} hotCls="bg-red-500 text-white" />
+        <SideItem active={route.view === 'descansando'} onClick={() => nav('descansando')} icon="☾" label="Descansando" />
         <div className="h-px bg-white/10 my-2" />
         {emailsOk && <SideItem active={route.view === 'emails'} onClick={() => nav('emails')} icon="✉" label="E-mails" count={emailsNaoLidas || null} hot hotCls="bg-blue-500 text-white" />}
         <SideItem active={grupo === 'historico'} onClick={() => nav('historico')} icon="↺" label="Histórico" />
+        <SideItem active={route.view === 'testes'} onClick={() => nav('testes')} icon="⚡" label="Testes de Conexão" />
         </Pasta>
         <Pasta label="Fluxos" open={pastas?.flu ?? true} onToggle={() => togglePasta('flu')} hot={errosNovos}>
           <SideItem active={route.view === 'erros'} onClick={() => nav('erros')} icon="⚠" label="Erros do Leona" count={errosNovos || null} hot hotCls="bg-red-500 text-white" />
@@ -395,21 +404,16 @@ function Shell() {
         {route.view === 'inicio' && <VisaoGeral nav={nav} goStatus={goStatus} />}
         {route.view === 'agenda' && <AgendaView />}
         {route.view === 'notas' && <PostitsView />}
+        {route.view === 'testes' && <TestesConexaoView />}
         {route.view === 'faturamento' && <Faturamento />}
         {route.view === 'banco' && <Banco />}
         {route.view === 'lancamentos' && <Lancamentos />}
         {route.view === 'metas' && <Metas />}
         {route.view === 'lucro' && <Lucro />}
         {route.view === 'caixa' && <Caixa />}
-        {route.view === 'painel' && (
-          <>
-            <Dashboard go={(s) => goStatus(s)} nav={nav} />
-            <section id="numeros" className="mt-8">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Todos os Números</h2>
-              <NumbersView />
-            </section>
-          </>
-        )}
+        {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
+        {route.view === 'numeros' && <NumbersView />}
+        {route.view === 'descansando' && <DescansandoView />}
         {route.view === 'chips' && <ChipsView status={route.status} setStatus={goStatus} />}
         {route.view === 'emails' && <EmailsView />}
         {route.view === 'erros' && <LeonaErrosView />}

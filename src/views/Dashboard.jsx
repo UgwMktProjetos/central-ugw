@@ -35,8 +35,8 @@ function useMetrics() {
     }
     // como estava há 24h: agora − (quem entrou na situação nas últimas 24h) + (quem saiu)
     const since24 = Date.now() - DAY
-    const moves = ev.filter((e) => new Date(e.created_at).getTime() >= since24 && (e.to_status || e.from_status))
-    const delta = (st) => moves.filter((e) => e.to_status === st).length - moves.filter((e) => e.from_status === st).length
+    const moves = ev.filter((e) => new Date(e.created_at).getTime() >= since24 && (e.to_status || e.from_status) && e.type !== 'liberado_uso')
+    const delta = (st) => moves.filter((e) => e.to_status === st).length - moves.filter((e) => (e.from_status === 'leona_descanso' ? 'ativo' : e.from_status) === st).length
     const today = days[days.length - 1].n, yesterday = days[days.length - 2].n
     return {
       delta, dropsToday: today, dropsYesterday: yesterday,

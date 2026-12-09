@@ -7,7 +7,9 @@ import { cx, daysSince, fmtDate, fmtDateTime, fmtMoney, fmtPhone } from '../lib/
 import { ActionButtons, ChipBadges } from './ChipCard'
 import { useFlows } from './flows'
 import Timeline from './Timeline'
-import { Button, Field, Modal, Select, StatusPill, StrongTag } from './ui'
+import { TestesDoChip } from '../views/TestesConexaoView'
+import { useTestes } from '../lib/testes'
+import { Button, Field, Input, Modal, Select, StatusPill, StrongTag } from './ui'
 
 const STATUS_OPTIONS = [
   ['leona', 'Leona'],
@@ -29,8 +31,8 @@ const FICHA = [
   { key: 'nickname', label: 'Chip', get: (c) => c.nickname },
   { key: 'operation', label: 'Operação', get: (c) => sourceOf(c) },
   { key: 'offer', label: 'Oferta / Funil', get: (c) => c.offer },
-  { key: 'wa_account', label: 'Conta WB', get: (c) => c.wa_account },
   { key: 'celular', label: 'Celular', get: (c) => celularLabel(c.celular) },
+  { key: 'wa_account', label: 'Conta WB', get: (c) => c.wa_account },
   { key: 'whats', label: 'WhatsApp', get: (c) => (c.whats_atualizado === true ? '✅ Atualizado' : c.whats_atualizado === false ? '⚠️ Desatualizado' : '') },
   { key: 'assignee', label: 'Responsável', get: (c, d) => (c.assignee_id ? d.memberName(c.assignee_id) : '') },
   // tempo aquecendo (igual ao das abas ChipFlow / Quebra Galho); se já saiu do aquecimento, quantos dias aqueceu
@@ -39,7 +41,7 @@ const FICHA = [
   { key: 'cost', label: 'Custo', get: (c) => (Number(c.cost) ? fmtMoney(c.cost) : '') },
   { key: 'analysis', label: 'Subiu p/ Análise', get: (c, d) => (c.analysis_submitted_at ? `${fmtDateTime(c.analysis_submitted_at)} por ${d.memberName(c.analysis_submitted_by)}` : '') },
 ]
-const FICHA_DEFAULT = { hidden: ['celular', 'whats', 'assignee'], hideEmpty: true }
+const FICHA_DEFAULT = { hidden: ['celular', 'wa_account', 'whats', 'assignee'], hideEmpty: true }
 const FICHA_KEY = 'ficha.campos'
 function loadFicha() {
   try { const v = JSON.parse(localStorage.getItem(FICHA_KEY)); if (v && Array.isArray(v.hidden)) return v } catch { /* sem localStorage */ }
@@ -89,6 +91,7 @@ export default function ChipDetail({ chip, onClose }) {
   const tiles = FICHA.map((f) => ({ ...f, v: f.get(chip, derived) }))
     .filter((f) => !ficha.hidden.includes(f.key) && (!ficha.hideEmpty || f.v))
   const events = data.events.filter((e) => e.chip_id === chip.id)
+  const nTestes = useTestes()?.lista?.filter((t) => t.chip_id === chip.id).length ?? 0
 
   // Status: Leona (Ativos) · ChipFlow (Aquecimento) · Desconectado · Análise · Restrição
   async function setStatusOption(opt) {
@@ -141,7 +144,7 @@ export default function ChipDetail({ chip, onClose }) {
         <Button size="sm" className="mb-4" onClick={() => actions.updateChip(chip.id, { visto_em: new Date().toISOString(), visto_por: user.id }, 'Marcado como visto hoje 👁')}>👁 Marcar como Visto Hoje</Button>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-4">
         <Field label="Responsável">
           <Select value={chip.assignee_id ?? ''} onChange={(e) => actions.updateChip(chip.id, { assignee_id: e.target.value || null }, 'Responsável atualizado')}
             options={[{ value: '', label: '— Ninguém —' }, ...data.members.map((m) => ({ value: m.user_id, label: m.name }))]} />
@@ -149,6 +152,11 @@ export default function ChipDetail({ chip, onClose }) {
         <Field label="Celular">
           <Select value={chip.celular ?? ''} onChange={(e) => actions.updateChip(chip.id, { celular: e.target.value || null }, 'Celular atualizado')}
             options={CELULAR_OPTIONS} />
+        </Field>
+        <Field label="Conta WB">
+          <Input key={chip.id + (chip.wa_account ?? '')} defaultValue={chip.wa_account ?? ''} placeholder="WB 32"
+            onBlur={(e) => { const v = e.target.value.trim(); if (v !== (chip.wa_account ?? '')) actions.updateChip(chip.id, { wa_account: v || null }, 'Conta WB atualizada') }}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
         </Field>
         <Field label="WhatsApp">
           <Select value={chip.whats_atualizado === true ? 'sim' : chip.whats_atualizado === false ? 'nao' : ''}
@@ -163,7 +171,7 @@ export default function ChipDetail({ chip, onClose }) {
 
       <div className="flex items-center gap-2 mb-3">
         <div className="flex gap-1 bg-white/5 rounded-xl p-1 w-fit">
-          {[['ficha', 'Ficha'], ['hist', `Histórico (${events.length})`]].map(([k, l]) => (
+          {[['ficha', 'Ficha'], ['hist', `Histórico (${events.length})`], ['testes', `Testes de Conexão (${nTestes})`]].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-lg text-sm ${tab === k ? 'bg-white/10 text-white' : 'text-slate-400'}`}>{l}</button>
           ))}
         </div>
@@ -221,7 +229,7 @@ export default function ChipDetail({ chip, onClose }) {
           </div>
         </div>
       ) : (
-        <Timeline events={events} />
+        tab === 'testes' ? <TestesDoChip chip={chip} /> : <Timeline events={events} />
       )}
     </Modal>
   )

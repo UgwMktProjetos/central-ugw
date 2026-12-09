@@ -4,7 +4,7 @@ import { Button, Card, Field, Input, Select } from '../components/ui'
 import { DISCARDED, EVENT_TYPES, PLATFORMS, STATUS, STATUSES } from '../lib/constants'
 
 // eventos que existem no fluxo de 3 abas
-const FILTER_EVENTS = ['created', 'disconnected', 'restricted', 'reconnected', 'analysis_submitted', 'analysis_resent', 'approved', 'denied', 'offer_change', 'recharge', 'assignee_change']
+const FILTER_EVENTS = ['created', 'disconnected', 'restricted', 'reconnected', 'analysis_submitted', 'analysis_resent', 'approved', 'denied', 'offer_change', 'recharge', 'assignee_change', 'troca_instancia', 'liberado_uso']
 import { useStore } from '../lib/store'
 import { digits, downloadFile, fmtDateTime, toCSV, todayISO } from '../lib/utils'
 

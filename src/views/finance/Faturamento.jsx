@@ -15,7 +15,7 @@ const cot = (v) => (v == null || v === '' || isNaN(v) ? '' : Number(v).toLocaleS
 const usd = (v) => 'US$ ' + num(v || 0)
 const mxn = (v) => 'MX$ ' + num(v || 0)
 const toNum = (s) => { const v = parseMoney(s); return s === '' || isNaN(v) ? null : v }
-const COLS = ['gasto_usd', 'cot_usd', 'fat_mxn', 'cot_mxn']
+const COLS = ['gasto_usd', 'cot_usd', 'fat_mxn', 'cot_mxn', 'fat_brl']
 
 export default function Faturamento() {
   const { allowed, fin, mes, act } = useFinance()
@@ -42,8 +42,8 @@ export default function Faturamento() {
   const tot = useMemo(() => dias.reduce((a, { row }) => {
     if (!row) return a
     const c = dayCalc(row)
-    return { usd: a.usd + (Number(row.gasto_usd) || 0), mxn: a.mxn + (Number(row.fat_mxn) || 0), gasto: a.gasto + c.gastoBrl, fat: a.fat + c.fatBrl, lucro: a.lucro + c.lucro, n: a.n + (c.gastoBrl || c.fatBrl ? 1 : 0) }
-  }, { usd: 0, mxn: 0, gasto: 0, fat: 0, lucro: 0, n: 0 }), [dias])
+    return { usd: a.usd + (Number(row.gasto_usd) || 0), mxn: a.mxn + (Number(row.fat_mxn) || 0), br: a.br + c.fatBr, gasto: a.gasto + c.gastoBrl, fat: a.fat + c.fatBrl, lucro: a.lucro + c.lucro, n: a.n + (c.gastoBrl || c.fatBrl ? 1 : 0) }
+  }, { usd: 0, mxn: 0, br: 0, gasto: 0, fat: 0, lucro: 0, n: 0 }), [dias])
 
   if (!allowed) return <NoAccess />
   if (!fin) return <Loading />
@@ -75,9 +75,9 @@ export default function Faturamento() {
         <Card className="p-3"><div className="text-xs text-slate-400">Gasto em Anúncios</div>
           <div className="text-lg sm:text-xl font-bold tabular-nums text-red-300">{money(tot.gasto)}</div>
           <div className="text-[11px] text-slate-500 tabular-nums">{usd(tot.usd)}</div></Card>
-        <Card className="p-3"><div className="text-xs text-slate-400">Faturamento Líquido (XPAG)</div>
+        <Card className="p-3"><div className="text-xs text-slate-400">Faturamento Líquido (XPAG + Brasil)</div>
           <div className="text-lg sm:text-xl font-bold tabular-nums text-emerald-300">{money(tot.fat)}</div>
-          <div className="text-[11px] text-slate-500 tabular-nums">{mxn(tot.mxn)}</div></Card>
+          <div className="text-[11px] text-slate-500 tabular-nums">{mxn(tot.mxn)}{tot.br ? ' · Brasil ' + money(tot.br) : ''}</div></Card>
         <Card className="p-3"><div className="text-xs text-slate-400">Lucro dos Anúncios</div>
           <div className={cx('text-lg sm:text-xl font-bold tabular-nums', tot.lucro < 0 ? 'text-red-300' : 'text-white')}>{money(tot.lucro)}</div>
           <div className="text-[11px] text-slate-500">{tot.n ? `${tot.n} dia(s) lançados · média ${money(tot.lucro / tot.n)}/dia` : 'Nenhum dia lançado'}</div></Card>
@@ -96,7 +96,7 @@ export default function Faturamento() {
       </div>
 
       <Card className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[860px]">
+        <table className="w-full text-sm min-w-[960px]">
           <thead className="text-[11px] text-slate-400 border-b border-white/10">
             <tr>
               <th className="sticky left-0 bg-[#080808] text-left font-medium px-3 py-2">Dia</th>
@@ -105,6 +105,7 @@ export default function Faturamento() {
               <th className="text-right font-medium px-2 py-2 text-red-300/80">Gasto R$</th>
               <th className="text-right font-medium px-2 py-2 border-l border-white/10">Líquido XPAG MX$</th>
               <th className="text-right font-medium px-2 py-2">Cotação MX$</th>
+              <th className="text-right font-medium px-2 py-2 border-l border-white/10">Líquido BRL R$</th>
               <th className="text-right font-medium px-2 py-2 text-emerald-300/80">Faturamento R$</th>
               <th className="text-right font-medium px-3 py-2 border-l border-white/10">Lucro do Dia</th>
             </tr>
@@ -119,7 +120,8 @@ export default function Faturamento() {
               <td className="px-2 py-2.5 text-right text-xs text-slate-500 font-normal">{tot.usd ? 'média ' + cot(tot.gasto / tot.usd) : ''}</td>
               <td className="px-2 py-2.5 text-right text-red-300">{money(tot.gasto)}</td>
               <td className="px-2 py-2.5 text-right border-l border-white/10">{mxn(tot.mxn)}</td>
-              <td className="px-2 py-2.5 text-right text-xs text-slate-500 font-normal">{tot.mxn ? 'média ' + cot(tot.fat / tot.mxn) : ''}</td>
+              <td className="px-2 py-2.5 text-right text-xs text-slate-500 font-normal">{tot.mxn ? 'média ' + cot((tot.fat - tot.br) / tot.mxn) : ''}</td>
+              <td className="px-2 py-2.5 text-right border-l border-white/10">{money(tot.br)}</td>
               <td className="px-2 py-2.5 text-right text-emerald-300">{money(tot.fat)}</td>
               <td className={cx('px-3 py-2.5 text-right border-l border-white/10', tot.lucro < 0 ? 'text-red-300' : 'text-white')}>{money(tot.lucro)}</td>
             </tr>
@@ -127,7 +129,7 @@ export default function Faturamento() {
         </table>
       </Card>
       <p className="text-xs text-slate-500">
-        Digite o gasto em dólar e o líquido que entrou na XPAG em pesos. A cotação é preenchida sozinha: no dia de hoje, com a cotação do momento; em dias passados, com a do fechamento daquele dia. Você pode mudar a cotação na mão.
+        Digite o gasto em dólar, o líquido que entrou na XPAG em pesos e o líquido da operação do Brasil em reais (Líquido BRL). O Faturamento R$ do dia é a XPAG convertida mais o Brasil. A cotação é preenchida sozinha: no dia de hoje, com a cotação do momento; em dias passados, com a do fechamento daquele dia. Você pode mudar a cotação na mão.
         Enter pula para o dia seguinte. O líquido de cada dia é o faturamento do mês e o gasto de cada dia entra nos custos: lucro do mês = faturamento − tráfego − custos − taxas de saque. O saque em si só muda o caixa (é o dinheiro saindo da XPAG para a conta); a taxa que a XPAG cobra nele (spread + saque) desconta do lucro.
       </p>
     </div>
@@ -136,7 +138,7 @@ export default function Faturamento() {
 
 function DayRow({ i, dia, row, hoje, onSave }) {
   const saved = useMemo(() => ({
-    gasto_usd: num(row?.gasto_usd), cot_usd: cot(row?.cot_usd), fat_mxn: num(row?.fat_mxn), cot_mxn: cot(row?.cot_mxn),
+    gasto_usd: num(row?.gasto_usd), cot_usd: cot(row?.cot_usd), fat_mxn: num(row?.fat_mxn), cot_mxn: cot(row?.cot_mxn), fat_brl: num(row?.fat_brl),
   }), [row])
   const [v, setV] = useState(saved)
   const [editing, setEditing] = useState(false)
@@ -145,7 +147,7 @@ function DayRow({ i, dia, row, hoje, onSave }) {
   const c = dayCalc(row)
   const wd = new Date(dia + 'T12:00:00').getDay()
   const futuro = dia > hoje
-  const vazio = !row || (!c.gastoBrl && !c.fatBrl && row.gasto_usd == null && row.fat_mxn == null)
+  const vazio = !row || (!c.gastoBrl && !c.fatBrl && row.gasto_usd == null && row.fat_mxn == null && row.fat_brl == null)
 
   const commit = async () => {
     setEditing(false)
@@ -184,6 +186,7 @@ function DayRow({ i, dia, row, hoje, onSave }) {
       <td className="px-2 py-1 text-right tabular-nums text-red-300/90 whitespace-nowrap">{c.gastoBrl ? money(c.gastoBrl) : <span className="text-slate-700">—</span>}</td>
       <td className="px-1 py-1 border-l border-white/10">{inp('fat_mxn', '0,00')}</td>
       <td className="px-1 py-1">{inp('cot_mxn', '—')}</td>
+      <td className="px-1 py-1 border-l border-white/10">{inp('fat_brl', '0,00')}</td>
       <td className="px-2 py-1 text-right tabular-nums text-emerald-300/90 whitespace-nowrap">{c.fatBrl ? money(c.fatBrl) : <span className="text-slate-700">—</span>}</td>
       <td className={cx('px-3 py-1 text-right tabular-nums font-semibold whitespace-nowrap border-l border-white/10', c.lucro < 0 ? 'text-red-300' : c.lucro > 0 ? 'text-white' : 'text-slate-700')}>
         {c.gastoBrl || c.fatBrl ? money(c.lucro) : '—'}

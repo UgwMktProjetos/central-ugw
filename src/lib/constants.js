@@ -112,12 +112,20 @@ export const missingInLeona = (chip) =>
   chip.status === 'ativo' && chip.platform !== 'Chip Flow' && !chip.operation && !chip.connection_ref &&
   OPERATIONS.some((o) => o.label === sourceOf(chip))
 // Celular físico onde o chip está (preenchido à mão)
-// Aparelhos com vários WhatsApps Business (root ou vários perfis) — tracking_aparelhos_whatsapp de 08/12/2026
+// Aparelhos com vários WhatsApps (perfis, perfil de trabalho, Dual Messenger…) — tracking-aparelhos de 09/12/2026
+// whats = quantos WhatsApps o aparelho comporta hoje (já configurado)
 export const APARELHOS = [
-  { value: 'G5s', label: 'Moto G5s', info: 'root · até 10 perfis' },
-  { value: 'e13', label: 'Moto e13', info: 'sem root · 4 perfis' },
-  { value: 'A05s', label: 'Galaxy A05s', info: 'sem root · até 3 WhatsApps' },
-  { value: 'A02', label: 'Galaxy A02', info: 'sem root · 1 WhatsApp' },
+  { value: 'G5s', label: 'Moto G5s', whats: 5, info: 'root · perfis WB1–WB5 (limite 20, fluido ~10)' },
+  { value: 'e13', label: 'Moto e13', whats: 4, info: 'sem root · 4 perfis' },
+  { value: 'e20', label: 'Moto e20', whats: 1, info: 'Android Go · 1 (ou 2 com WhatsApp comum + Business)' },
+  { value: 'G7P', label: 'Moto G7 Play', whats: 4, info: '4 perfis WB1–WB4 configurados' },
+  { value: 'A05s', label: 'Galaxy A05s', whats: 3, info: 'app + Dual Messenger + Espaço Privado' },
+  { value: 'A02', label: 'Galaxy A02', whats: 1, info: 'sem Dual Messenger / Pasta Segura' },
+  { value: 'A10', label: 'Galaxy A10', whats: 3, info: 'comum + Business + perfil de trabalho · RAM apertada' },
+  { value: 'A30', label: 'Galaxy A30', whats: 2, info: 'principal + perfil de trabalho' },
+  { value: 'A32', label: 'Galaxy A32', whats: 2, info: 'principal + perfil de trabalho' },
+  { value: 'RN8', label: 'Redmi Note 8', whats: 4, info: '4 perfis WB1–WB4 · até 8–12 com Apps Duplos' },
+  { value: 'J2C', label: 'Galaxy J2 Core', whats: 1, info: 'Android Go · 1 WhatsApp' },
 ]
 export const CELULARES = ['A', 'B', 'C', 'D', 'E', 'F', ...APARELHOS.map((a) => a.value)]
 /** "Celular A" para as letras; nome do aparelho para os novos (ex.: "Moto G5s") */
@@ -129,7 +137,7 @@ export function celularLabel(v) {
 export const CELULAR_OPTIONS = [
   { value: '', label: '—' },
   ...CELULARES.filter((v) => !APARELHOS.some((a) => a.value === v)).map((v) => ({ value: v, label: 'Celular ' + v })),
-  ...APARELHOS.map((a) => ({ value: a.value, label: `${a.label} (${a.info})` })),
+  ...APARELHOS.map((a) => ({ value: a.value, label: `${a.label} — ${a.whats} WhatsApp${a.whats > 1 ? 's' : ''} (${a.info})` })),
 ]
 // faixa padrão pelo número do chip: 1–35 F · 36–74 A · 75–115 B · 116–165 C · 166–205 D · 206–246 E
 export const CELULAR_RANGES = [[1, 35, 'F'], [36, 74, 'A'], [75, 115, 'B'], [116, 165, 'C'], [166, 205, 'D'], [206, 246, 'E']]
@@ -167,6 +175,8 @@ export const EVENT_TYPES = {
   recharge:           { label: 'Recarga',              color: 'text-lime-300',    icon: '💳' },
   assignee_change:    { label: 'Novo Responsável',     color: 'text-slate-300',   icon: '👤' },
   swap:               { label: 'Substituição',         color: 'text-cyan-300',    icon: '⇆' },
+  troca_instancia:    { label: 'Troca de instância (voltou em menos de 3 min, não conta como queda)', color: 'text-slate-400', icon: '⇄' },
+  liberado_uso:       { label: 'Liberado para uso (saiu do descanso da Leona)', color: 'text-indigo-300', icon: '▶' },
 }
 
 export const SWAP_CHECKLIST = [

@@ -68,13 +68,16 @@ function taxaDoSaque(l) {
 /** valores em R$ de um dia */
 export function dayCalc(d) {
   const gastoBrl = n2((Number(d?.gasto_usd) || 0) * (Number(d?.cot_usd) || 0))
-  const fatBrl = n2((Number(d?.fat_mxn) || 0) * (Number(d?.cot_mxn) || 0))
-  return { gastoBrl, fatBrl, lucro: n2(fatBrl - gastoBrl) }
+  const fatXpag = n2((Number(d?.fat_mxn) || 0) * (Number(d?.cot_mxn) || 0)) // líquido XPAG convertido
+  const fatBr = n2(Number(d?.fat_brl) || 0) // operação do Brasil, já em reais
+  const fatBrl = n2(fatXpag + fatBr)
+  return { gastoBrl, fatXpag, fatBr, fatBrl, lucro: n2(fatBrl - gastoBrl) }
 }
 /** cada dia vira uma entrada (líquido XPAG) e uma saída (anúncios) */
 function dayToLancamentos(d) {
   const c = dayCalc(d), out = []
-  if (c.fatBrl > 0) out.push({ id: 'dia-e-' + d.dia, data: d.dia, tipo: 'entrada', categoria: CAT_DIA_ENTRADA, descricao: 'Líquido XPAG do dia (MX$)', valor: c.fatBrl, diario: true, fat: true, created_at: d.created_at })
+  if (c.fatXpag > 0) out.push({ id: 'dia-e-' + d.dia, data: d.dia, tipo: 'entrada', categoria: CAT_DIA_ENTRADA, descricao: 'Líquido XPAG do dia (MX$)', valor: c.fatXpag, diario: true, fat: true, created_at: d.created_at })
+  if (c.fatBr > 0) out.push({ id: 'dia-b-' + d.dia, data: d.dia, tipo: 'entrada', categoria: CAT_DIA_ENTRADA, descricao: 'Líquido operação Brasil do dia (R$)', valor: c.fatBr, diario: true, fat: true, created_at: d.created_at })
   if (c.gastoBrl > 0) out.push({ id: 'dia-s-' + d.dia, data: d.dia, tipo: 'saida', categoria: CAT_DIA_SAIDA, descricao: 'Anúncios do dia (US$)', valor: c.gastoBrl, diario: true, created_at: d.created_at })
   return out
 }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import ImportModal from '../components/ImportModal'
 import { useFlows } from '../components/flows'
 import { Button, Card, Input, Select, StatusPill, StrongTag } from '../components/ui'
-import { celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, sourceOf, STAGE, STATUS } from '../lib/constants'
+import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
 import { cx, daysSince, digits, downloadFile, fmtDate, fmtDateTime, fmtPhone, toCSV, todayISO } from '../lib/utils'
@@ -44,6 +44,7 @@ export default function NumbersView() {
   const [status, setStatus] = usePref('numeros.situacao', '')
   const [platform, setPlatform] = usePref('numeros.plataforma', '')
   const [sub, setSub] = usePref('numeros.sub', '')
+  const [aparelho, setAparelho] = usePref('numeros.aparelho', '') // '' = todos · '-' = sem celular
   const subTest = SUBFILTERS[platform]?.find((o) => o.value === sub)?.test
   // ordem padrão: pelo chip (TIM 01, TIM 02, … TIM 10)
   const [sort, setSort] = usePref('numeros.ordem', { key: 'nickname', dir: 1 })
@@ -68,7 +69,8 @@ export default function NumbersView() {
   const rows = useMemo(() => {
     const dq = digits(q); const lq = q.toLowerCase()
     const list = data.chips
-      .filter((c) => (!status || inStatus(c, status)) && inPlatform(c, platform) && (!subTest || subTest(c)))
+      .filter((c) => (!status || inStatus(c, status)) && inPlatform(c, platform) && (!subTest || subTest(c))
+        && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho)))
       .filter((c) => !q || (dq && digits(c.number).includes(dq)) || [c.nickname, c.offer, c.device, c.carrier, c.connection_ref, c.notes, c.caracteristicas, c.running_on, c.wa_account, sourceOf(c)]
         .some((v) => (v ?? '').toLowerCase().includes(lq)))
       .map((c) => ({
@@ -107,7 +109,7 @@ export default function NumbersView() {
       // empate (mesmo chip): desempata pelo telefone
       return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.c.number.localeCompare(b.c.number)
     })
-  }, [data.chips, stats, q, status, platform, subTest, sort, derived])
+  }, [data.chips, aparelho, stats, q, status, platform, subTest, sort, derived])
 
   const totals = useMemo(() => {
     const t = { n: rows.length, cost: 0, drops: 0, byStatus: {} }
@@ -131,6 +133,7 @@ export default function NumbersView() {
       ),
     },
     { key: 'celular', label: 'Celular', render: (r) => (r.c.celular ? celularLabel(r.c.celular) : blank(r.c)) },
+    { key: 'wa_account', label: 'Conta WB', render: (r) => r.c.wa_account || '—' },
     {
       key: 'whats', label: 'WhatsApp', render: (r) => (
         <select value={whatsValue(r.c)} onClick={(e) => e.stopPropagation()} title="WhatsApp atualizado ou desatualizado"
@@ -141,7 +144,6 @@ export default function NumbersView() {
         </select>
       ),
     },
-    { key: 'wa_account', label: 'Conta WB', render: (r) => r.c.wa_account || '—' },
     { key: 'lastDrop', label: 'Última Queda', render: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '—') },
     { key: 'operation', label: 'Operação', render: (r) => sourceOf(r.c) || '—' },
     { key: 'drops', label: 'Quedas', num: true, render: (r) => r.st.drops },
@@ -159,8 +161,8 @@ export default function NumbersView() {
       { label: 'Chip', get: (r) => r.c.nickname },
       { label: 'Situação', get: (r) => statusLabel(r.c) },
       { label: 'Celular', get: (r) => r.c.celular || '' },
-      { label: 'WhatsApp', get: (r) => whatsLabel(r.c) },
       { label: 'Conta WB', get: (r) => r.c.wa_account },
+      { label: 'WhatsApp', get: (r) => whatsLabel(r.c) },
       { label: 'Última Queda', get: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '') },
       { label: 'Problemas', get: (r) => r.c.notes },
       { label: 'Características', get: (r) => r.c.caracteristicas },
@@ -187,6 +189,23 @@ export default function NumbersView() {
             <span className={cx('h-1.5 w-1.5 rounded-full', s.dot)} />{s.label} <b>{data.chips.filter((c) => inStatus(c, s.key)).length}</b>
           </button>
         ))}
+      </div>
+
+      {/* aparelhos: quantos chips em cada um (e quantos WhatsApps ele comporta) — toque para filtrar */}
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-slate-500 mr-1">📱 Aparelhos:</span>
+        {[...CELULARES, '-'].map((k) => {
+          const n = data.chips.filter((c) => c.status !== 'perdido' && (k === '-' ? !c.celular : c.celular === k)).length
+          const cap = APARELHOS.find((a) => a.value === k)
+          if (k === '-' && !n) return null
+          const cheio = cap && n >= cap.whats
+          return (
+            <button key={k} onClick={() => setAparelho((v) => (v === k ? '' : k))} title={cap ? `${cap.label}: ${cap.whats} WhatsApp(s) — ${cap.info}` : undefined}
+              className={cx('rounded-full px-2.5 py-1 ring-1', aparelho === k ? 'bg-white text-black ring-white' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
+              {k === '-' ? 'Sem celular' : celularLabel(k)} <b className={cx(aparelho !== k && cheio && 'text-amber-300')}>{n}{cap ? '/' + cap.whats : ''}</b>
+            </button>
+          )
+        })}
       </div>
 
       {/* filtros */}
