@@ -15,6 +15,10 @@ const cot = (v) => (v == null || v === '' || isNaN(v) ? '' : Number(v).toLocaleS
 const usd = (v) => 'US$ ' + num(v || 0)
 const mxn = (v) => 'MX$ ' + num(v || 0)
 const toNum = (s) => { const v = parseMoney(s); return s === '' || isNaN(v) ? null : v }
+/** ROI do dia/mês = faturamento ÷ gasto (em R$) */
+const roiDe = (fat, gasto) => (gasto > 0 ? fat / gasto : null)
+const fmtRoi = (r) => (r == null ? '—' : r.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'x')
+const corRoi = (r) => (r == null ? 'text-slate-700' : r >= 1 ? 'text-emerald-300' : 'text-red-300')
 const COLS = ['gasto_usd', 'cot_usd', 'fat_mxn', 'cot_mxn', 'fat_brl']
 
 export default function Faturamento() {
@@ -81,7 +85,7 @@ export default function Faturamento() {
         <Card className="p-3"><div className="text-xs text-slate-400">Lucro dos Anúncios</div>
           <div className={cx('text-lg sm:text-xl font-bold tabular-nums', tot.lucro < 0 ? 'text-red-300' : 'text-white')}>{money(tot.lucro)}</div>
           <div className="text-[11px] text-slate-500">{tot.n ? `${tot.n} dia(s) lançados · média ${money(tot.lucro / tot.n)}/dia` : 'Nenhum dia lançado'}</div></Card>
-        <Card className="p-3"><div className="text-xs text-slate-400">ROAS</div>
+        <Card className="p-3"><div className="text-xs text-slate-400">ROI do Mês</div>
           <div className={cx('text-lg sm:text-xl font-bold tabular-nums', roas == null ? 'text-slate-500' : roas >= 1 ? 'text-emerald-300' : 'text-red-300')}>{roas == null ? '—' : roas.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + 'x'}</div>
           <div className="text-[11px] text-slate-500">Faturamento ÷ gasto, em R$</div></Card>
       </div>
@@ -96,7 +100,7 @@ export default function Faturamento() {
       </div>
 
       <Card className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[960px]">
+        <table className="w-full text-sm min-w-[1040px]">
           <thead className="text-[11px] text-slate-400 border-b border-white/10">
             <tr>
               <th className="sticky left-0 bg-[#080808] text-left font-medium px-3 py-2">Dia</th>
@@ -108,6 +112,7 @@ export default function Faturamento() {
               <th className="text-right font-medium px-2 py-2 border-l border-white/10">Líquido BRL R$</th>
               <th className="text-right font-medium px-2 py-2 text-emerald-300/80">Faturamento R$</th>
               <th className="text-right font-medium px-3 py-2 border-l border-white/10">Lucro do Dia</th>
+              <th className="text-right font-medium px-3 py-2" title="Faturamento ÷ gasto">ROI</th>
             </tr>
           </thead>
           <tbody>
@@ -124,6 +129,7 @@ export default function Faturamento() {
               <td className="px-2 py-2.5 text-right border-l border-white/10">{money(tot.br)}</td>
               <td className="px-2 py-2.5 text-right text-emerald-300">{money(tot.fat)}</td>
               <td className={cx('px-3 py-2.5 text-right border-l border-white/10', tot.lucro < 0 ? 'text-red-300' : 'text-white')}>{money(tot.lucro)}</td>
+              <td className={cx('px-3 py-2.5 text-right', corRoi(roiDe(tot.fat, tot.gasto)))}>{fmtRoi(roiDe(tot.fat, tot.gasto))}</td>
             </tr>
           </tfoot>
         </table>
@@ -191,6 +197,7 @@ function DayRow({ i, dia, row, hoje, onSave }) {
       <td className={cx('px-3 py-1 text-right tabular-nums font-semibold whitespace-nowrap border-l border-white/10', c.lucro < 0 ? 'text-red-300' : c.lucro > 0 ? 'text-white' : 'text-slate-700')}>
         {c.gastoBrl || c.fatBrl ? money(c.lucro) : '—'}
       </td>
+      <td className={cx('px-3 py-1 text-right tabular-nums whitespace-nowrap', corRoi(roiDe(c.fatBrl, c.gastoBrl)))}>{fmtRoi(roiDe(c.fatBrl, c.gastoBrl))}</td>
     </tr>
   )
 }

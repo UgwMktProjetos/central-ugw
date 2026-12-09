@@ -1,4 +1,5 @@
-// Painel "E-mails": gera endereços no domínio próprio e junta tudo o que chega numa caixa só,
+// Painel "E-mails": Gmails da empresa (encaminham para o domínio de entrada) e endereços no domínio próprio,
+// tudo numa caixa de entrada só,
 // com o código do Meta / WhatsApp destacado para copiar.
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../components/ChipTimer'
@@ -47,11 +48,11 @@ export default function EmailsView() {
 
   const lq = q.trim().toLowerCase()
   const caixasFiltradas = caixas
-    .filter((c) => !lq || c.endereco.includes(lq) || (c.obs ?? '').toLowerCase().includes(lq) || (chipDe[c.chip_id]?.nickname ?? '').toLowerCase().includes(lq))
+    .filter((c) => !lq || c.endereco.includes(lq) || (c.obs ?? '').toLowerCase().includes(lq) || (faixaTxt(c) ?? '').toLowerCase().includes(lq) || (chipDe[c.chip_id]?.nickname ?? '').toLowerCase().includes(lq))
     .sort((a, b) => {
       const ultima = (c) => em.porEndereco[c.endereco]?.[0]?.recebido_em ?? c.created_at
       if (fixa(a) !== fixa(b)) return fixa(b) - fixa(a)
-      if (ordem === 'chip') return numChip(chipDe[a.chip_id]) - numChip(chipDe[b.chip_id]) || ultima(b).localeCompare(ultima(a))
+      if (ordem === 'chip') return ordemChip(a, chipDe) - ordemChip(b, chipDe) || ultima(b).localeCompare(ultima(a))
       return ultima(b).localeCompare(ultima(a))
     })
   const caixaDoEndereco = Object.fromEntries(em.caixas.map((c) => [c.endereco, c]))
@@ -77,7 +78,7 @@ export default function EmailsView() {
       )}
 
       <div className="grid gap-2 grid-cols-2 sm:max-w-md">
-        <Stat label="Não Lidas" value={naoLidas(em.mensagens)} sub={`${caixas.length} e-mails gerados`} />
+        <Stat label="Não Lidas" value={naoLidas(em.mensagens)} sub={`${caixas.length} e-mails`} />
         <Stat label="Códigos na Última Hora" value={umaHora} cls={umaHora ? 'text-green-300' : ''} sub={dominiosAtivos.map((d) => d.dominio).join(' · ') || 'nenhum domínio ligado'} />
       </div>
 
@@ -101,7 +102,7 @@ export default function EmailsView() {
             🧹 Limpeza 30 dias: {limpeza ? 'ligada' : 'desligada'}
           </button>
           <Button variant="ghost" onClick={() => setDominios(true)}>⚙ Domínios</Button>
-          <Button variant="primary" onClick={() => setGerar(true)}>+ Gerar E-mail</Button>
+          <Button variant="primary" onClick={() => setGerar(true)}>+ Cadastrar E-mail</Button>
         </div>
       </div>
 
@@ -117,19 +118,19 @@ export default function EmailsView() {
         <Card className="hidden lg:block p-1.5 max-h-[calc(100dvh-260px)] overflow-y-auto sticky top-20">
           <CaixaItem ativo={sel === TODAS} onClick={() => setSel(TODAS)} titulo="📥 Todas as caixas" sub={`${em.mensagens.length} mensagens`} nl={naoLidas(em.mensagens)} />
           <div className="h-px bg-white/10 my-1.5" />
-          {!caixasFiltradas.length && <div className="p-3 text-xs text-slate-500">{caixas.length ? 'Nenhum e-mail com essa busca.' : 'Nenhum e-mail gerado ainda.'}</div>}
+          {!caixasFiltradas.length && <div className="p-3 text-xs text-slate-500">{caixas.length ? 'Nenhum e-mail com essa busca.' : 'Nenhum e-mail cadastrado ainda.'}</div>}
           {caixasFiltradas.map((c) => {
             const lista = em.porEndereco[c.endereco] ?? []
             const chip = chipDe[c.chip_id]
             return (
               <CaixaItem key={c.id} ativo={sel === c.id} onClick={() => setSel(c.id)} titulo={c.endereco} mono nl={naoLidas(lista)} leona={noLeona(chip)}
-                sub={[chip && `📱 ${chip.nickname || fmtPhone(chip.number)}`, c.obs, lista[0] ? `última ${fmtAgo(lista[0].recebido_em)}` : 'nada recebido'].filter(Boolean).join(' · ')}
+                sub={[chip && `📱 ${chip.nickname || fmtPhone(chip.number)}`, faixaTxt(c) && `📱 ${faixaTxt(c)}`, c.obs, lista[0] ? `última ${fmtAgo(lista[0].recebido_em)}` : 'nada recebido'].filter(Boolean).join(' · ')}
                 onCopy={() => copiar(c.endereco, 'E-mail copiado')} />
             )
           })}
           {soltos.length > 0 && <>
             <div className="h-px bg-white/10 my-1.5" />
-            <CaixaItem ativo={sel === SOLTOS} onClick={() => setSel(SOLTOS)} titulo="Outros endereços" sub="chegou em endereço que não foi gerado aqui" nl={naoLidas(soltos)} />
+            <CaixaItem ativo={sel === SOLTOS} onClick={() => setSel(SOLTOS)} titulo="Outros endereços" sub="chegou em endereço que não está cadastrado aqui" nl={naoLidas(soltos)} />
           </>}
         </Card>
 
@@ -160,6 +161,14 @@ export default function EmailsView() {
 /** caixa do Gmail da UGW (ugwmkt@gmail.com encaminha para ugwmkt@domínio): sempre no topo */
 const fixa = (c) => Number(/^ugwmkt@/.test(c.endereco))
 const noLeona = (chip) => chip?.status === 'ativo'
+/** domínio que só recebe o que os Gmails encaminham (Cloudflare → Central) */
+export const ENTRADA = 'mailugw.online'
+const GMAIL = /^(gmail|googlemail)\.com$/
+/** para onde o Gmail encaminha: mesmo nome antes do @, no domínio de entrada */
+export const encaminharPara = (c) => (c.dominio === ENTRADA ? null : c.endereco.split('@')[0] + '@' + ENTRADA)
+/** "Chips 1–10" (faixa de chips que usam o e-mail) */
+export const faixaTxt = (c) => (c.faixa_de == null ? null : 'Chips ' + c.faixa_de + (c.faixa_ate != null && c.faixa_ate !== c.faixa_de ? '–' + c.faixa_ate : ''))
+const ordemChip = (c, chipDe) => { const n = numChip(chipDe[c.chip_id]); return n !== Infinity ? n : c.faixa_de ?? Infinity }
 /** número do chip pelo nome ("TIM 12 - 0509" → 12); sem chip vai para o fim */
 const numChip = (chip) => { const m = (chip?.nickname ?? '').match(/\d+/); return m ? Number(m[0]) : Infinity }
 
@@ -195,8 +204,14 @@ function CaixaHeader({ c, chip, copiar, onApagou }) {
         <div className="min-w-0 flex-1">
           <div className="font-mono text-sm sm:text-base font-semibold break-all">{c.endereco}</div>
           <div className="text-xs text-slate-500">
-            Criado em {fmtDateTime(c.created_at)}{chip && <> · 📱 {chip.nickname || fmtPhone(chip.number)}</>}{c.obs && <> · {c.obs}</>}
+            Criado em {fmtDateTime(c.created_at)}{chip && <> · 📱 {chip.nickname || fmtPhone(chip.number)}</>}{faixaTxt(c) && <> · 📱 {faixaTxt(c)}</>}{c.obs && <> · {c.obs}</>}
           </div>
+          {encaminharPara(c) && (
+            <div className="text-xs text-slate-400 mt-1">
+              No Gmail, encaminhar para <button className="font-mono text-sky-300 underline decoration-dotted" onClick={() => copiar(encaminharPara(c), 'Endereço de encaminhamento copiado')}>{encaminharPara(c)}</button>
+              <span className="text-slate-500"> (Configurações → Encaminhamento e POP/IMAP)</span>
+            </div>
+          )}
         </div>
         <Button size="sm" variant="primary" onClick={() => copiar(c.endereco, 'E-mail copiado')}>⧉ Copiar E-mail</Button>
         <Button size="sm" variant="ghost" onClick={() => setEditar(true)}>✎ Editar</Button>
@@ -296,39 +311,45 @@ function GerarModal({ onClose, onAbrir }) {
   const { em, act } = useEmails()
   const copiar = useCopiar()
   const ativos = em.dominios.filter((d) => d.ativo)
-  const [dominio, setDominio] = useState(ativos[0]?.dominio ?? '')
+  const [dominio, setDominio] = useState((ativos.find((d) => GMAIL.test(d.dominio)) ?? ativos[0])?.dominio ?? '')
+  const aleatorio = !GMAIL.test(dominio) // no domínio próprio sorteia nomes; Gmail já existe, é só digitar
+  const [faixa, setFaixa] = useState({ de: '', ate: '' })
   const [qtd, setQtd] = useState(1)
-  const [nomes, setNomes] = useState(() => [nomeAleatorio()])
+  const [nomes, setNomes] = useState([''])
   const [chip, setChip] = useState(null)
   const [obs, setObs] = useState('')
   const [feitos, setFeitos] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const n = Math.min(50, Math.max(1, Number(qtd) || 1))
-  useEffect(() => { setNomes((a) => (a.length === n ? a : n < a.length ? a.slice(0, n) : [...a, ...Array.from({ length: n - a.length }, nomeAleatorio)])) }, [n])
+  const novoNome = () => (aleatorio ? nomeAleatorio() : '')
+  useEffect(() => { setNomes((a) => (a.length === n ? a : n < a.length ? a.slice(0, n) : [...a, ...Array.from({ length: n - a.length }, novoNome)])) }, [n])
+  // trocar de domínio: sorteia (domínio próprio) ou limpa (Gmail)
+  useEffect(() => { setNomes((a) => a.map(() => novoNome())) }, [aleatorio])
   const existentes = new Set(em.caixas.map((c) => c.endereco))
-  const enderecos = nomes.map((l) => `${limparLocal(l)}@${dominio}`)
+  const enderecos = nomes.map((l) => `${limparLocal(l.split('@')[0])}@${dominio}`)
   const repetidos = enderecos.filter((e, i) => existentes.has(e) || enderecos.indexOf(e) !== i)
-  const ok = dominio && nomes.every((l) => limparLocal(l).length >= 3) && !repetidos.length
+  const ok = dominio && nomes.every((l) => limparLocal(l.split('@')[0]).length >= 3) && !repetidos.length
 
   async function salvar() {
     setBusy(true)
     try {
-      const rows = enderecos.map((endereco) => ({ endereco, dominio, chip_id: n === 1 ? chip : null, obs: obs.trim() || null }))
-      const r = await act.gerar(rows, n === 1 ? null : `${n} e-mails gerados`)
+      const fx = n === 1 ? lerFaixa(faixa) : { faixa_de: null, faixa_ate: null }
+      const rows = enderecos.map((endereco) => ({ endereco, dominio, chip_id: n === 1 ? chip : null, obs: obs.trim() || null, ...fx }))
+      const r = await act.gerar(rows, n === 1 ? null : `${n} e-mails cadastrados`)
       setFeitos(r)
-      if (n === 1 && r?.[0]) { onAbrir(r[0].id); copiar(r[0].endereco, 'E-mail gerado e copiado') }
+      if (n === 1 && r?.[0]) { onAbrir(r[0].id); if (aleatorio) copiar(r[0].endereco, 'E-mail gerado e copiado') }
     } catch { /* toast já mostrou */ } finally { setBusy(false) }
   }
 
   if (feitos) return (
-    <Modal open onClose={onClose} title="✓ E-mails gerados"
+    <Modal open onClose={onClose} title="✓ E-mails cadastrados"
       footer={<><Button onClick={onClose}>Fechar</Button><Button variant="primary" onClick={() => copiar(feitos.map((f) => f.endereco).join('\n'), feitos.length > 1 ? 'Lista copiada' : 'E-mail copiado')}>⧉ Copiar {feitos.length > 1 ? 'Todos' : 'E-mail'}</Button></>}>
-      <p className="text-xs text-slate-400 mb-2">Já podem receber e-mail. Tudo o que chegar aparece na caixa de entrada única.</p>
+      <p className="text-xs text-slate-400 mb-2">{aleatorio ? 'Já podem receber e-mail. Tudo o que chegar aparece na caixa de entrada única.' : 'Falta ligar o encaminhamento em cada Gmail (Configurações → Encaminhamento e POP/IMAP) para o endereço ao lado. O código de confirmação do Gmail chega aqui mesmo.'}</p>
       <div className="rounded-xl ring-1 ring-white/10 divide-y divide-white/5 max-h-80 overflow-y-auto">
         {feitos.map((f) => (
           <div key={f.id} className="flex items-center gap-2 px-3 py-1.5">
-            <span className="font-mono text-sm flex-1 truncate">{f.endereco}</span>
+            <span className="font-mono text-sm flex-1 truncate">{f.endereco}{encaminharPara(f) && <span className="text-slate-500"> → {encaminharPara(f)}</span>}</span>
             <button className="text-xs text-slate-400 hover:text-white" onClick={() => copiar(f.endereco, 'E-mail copiado')}>⧉</button>
           </div>
         ))}
@@ -337,8 +358,8 @@ function GerarModal({ onClose, onAbrir }) {
   )
 
   return (
-    <Modal open onClose={onClose} title="+ Gerar E-mail"
-      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" disabled={!ok || busy} onClick={salvar}>{busy ? 'Gerando…' : n === 1 ? 'Gerar E-mail' : `Gerar ${n} E-mails`}</Button></>}>
+    <Modal open onClose={onClose} title="+ Cadastrar E-mail"
+      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" disabled={!ok || busy} onClick={salvar}>{busy ? 'Salvando…' : n === 1 ? 'Cadastrar E-mail' : `Cadastrar ${n} E-mails`}</Button></>}>
       {!ativos.length ? (
         <p className="text-sm text-amber-200">Nenhum domínio ligado ainda. Adicione em <b>⚙ Domínios</b>.</p>
       ) : (
@@ -356,16 +377,16 @@ function GerarModal({ onClose, onAbrir }) {
 
           <div>
             <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-              <span>{n === 1 ? 'Endereço (pode editar)' : 'Endereços (nomes aleatórios, pode editar)'}</span>
-              <button className="text-slate-300 hover:text-white" onClick={() => setNomes(Array.from({ length: n }, nomeAleatorio))}>🎲 Sortear {n === 1 ? 'outro' : 'de novo'}</button>
+              <span>{!aleatorio ? (n === 1 ? 'Endereço (o que vem antes do @)' : 'Endereços (o que vem antes do @)') : n === 1 ? 'Endereço (pode editar)' : 'Endereços (nomes aleatórios, pode editar)'}</span>
+              {aleatorio && <button className="text-slate-300 hover:text-white" onClick={() => setNomes(Array.from({ length: n }, nomeAleatorio))}>🎲 Sortear {n === 1 ? 'outro' : 'de novo'}</button>}
             </div>
             <div className={cx('space-y-1', n > 6 && 'max-h-64 overflow-y-auto pr-1')}>
               {nomes.map((l, i) => {
-                const end = `${limparLocal(l)}@${dominio}`
+                const end = `${limparLocal(l.split('@')[0])}@${dominio}`
                 const rep = repetidos.includes(end)
                 return (
                   <div key={i} className={cx('flex items-center rounded-xl bg-white/5 ring-1 focus-within:ring-sky-500', rep ? 'ring-red-500/60' : 'ring-white/10')}>
-                    <input value={l} onChange={(e) => setNomes((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
+                    <input value={l} placeholder={aleatorio ? '' : 'ex.: leandro.moura1560'} onChange={(e) => setNomes((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
                       className="flex-1 min-w-0 bg-transparent outline-none px-3 py-2 text-sm font-mono" />
                     <span className="pr-3 text-sm font-mono text-slate-500 truncate max-w-[45%]">@{dominio}</span>
                   </div>
@@ -375,6 +396,7 @@ function GerarModal({ onClose, onAbrir }) {
             {repetidos.length > 0 && <p className="text-xs text-red-300 mt-1">Esse endereço já existe. Sorteie outro ou edite.</p>}
           </div>
 
+          {n === 1 && <FaixaCampos faixa={faixa} setFaixa={setFaixa} />}
           {n === 1 && (
             <label className="block text-xs text-slate-400">Ligar a um chip <span className="text-slate-500">(opcional)</span>
               <div className="mt-1"><ChipPicker value={chip} onChange={setChip} /></div>
@@ -392,18 +414,38 @@ function GerarModal({ onClose, onAbrir }) {
 function EditarCaixaModal({ c, onClose, onApagou, act }) {
   const [chip, setChip] = useState(c.chip_id)
   const [obs, setObs] = useState(c.obs ?? '')
-  const salvar = async () => { await act.atualizarCaixa(c.id, { chip_id: chip, obs: obs.trim() || null }); onClose() }
+  const [faixa, setFaixa] = useState({ de: c.faixa_de ?? '', ate: c.faixa_ate ?? '' })
+  const salvar = async () => { await act.atualizarCaixa(c.id, { chip_id: chip, obs: obs.trim() || null, ...lerFaixa(faixa) }); onClose() }
   const arquivar = async () => { await act.atualizarCaixa(c.id, { arquivado: true }, 'E-mail arquivado'); onClose(); onApagou() }
   return (
     <Modal open onClose={onClose} title={<span className="font-mono text-base break-all">{c.endereco}</span>}
       footer={<><Button variant="ghost" className="mr-auto" onClick={arquivar}>Arquivar</Button><Button onClick={onClose}>Cancelar</Button><Button variant="primary" onClick={salvar}>Salvar</Button></>}>
       <div className="space-y-3">
-        <label className="block text-xs text-slate-400">Chip ligado<div className="mt-1"><ChipPicker value={chip} onChange={setChip} /></div></label>
+        <FaixaCampos faixa={faixa} setFaixa={setFaixa} />
+        <label className="block text-xs text-slate-400">Chip ligado <span className="text-slate-500">(um só, opcional)</span><div className="mt-1"><ChipPicker value={chip} onChange={setChip} /></div></label>
         <label className="block text-xs text-slate-400">Observação<Input className="mt-1" value={obs} onChange={(e) => setObs(e.target.value)} /></label>
         <p className="text-[11px] text-slate-500">Arquivar tira o e-mail da lista, mas ele continua recebendo (as mensagens aparecem em "Todas as caixas").</p>
       </div>
     </Modal>
   )
+}
+
+/** faixa de chips que usam o e-mail (ex.: 1 a 10) */
+function FaixaCampos({ faixa, setFaixa }) {
+  const campo = (k, ph) => (
+    <input type="number" min="1" value={faixa[k]} placeholder={ph} onChange={(e) => setFaixa((f) => ({ ...f, [k]: e.target.value }))}
+      className="w-20 rounded-xl bg-white/5 ring-1 ring-white/10 px-3 py-2 text-sm text-slate-100 tabular-nums" />
+  )
+  return (
+    <div className="text-xs text-slate-400">Chips que usam este e-mail <span className="text-slate-500">(opcional)</span>
+      <div className="mt-1 flex items-center gap-2">{campo('de', 'de')}<span>a</span>{campo('ate', 'até')}</div>
+    </div>
+  )
+}
+const lerFaixa = (f) => {
+  const de = f.de === '' || f.de == null ? null : Number(f.de)
+  const ate = f.ate === '' || f.ate == null ? de : Number(f.ate)
+  return { faixa_de: de, faixa_ate: de == null ? null : Math.max(de, ate) }
 }
 
 function DominiosModal({ onClose }) {
@@ -423,7 +465,7 @@ function DominiosModal({ onClose }) {
               <div key={d.id} className="flex items-center gap-2 px-3 py-2">
                 <div className="flex-1 min-w-0">
                   <div className="font-mono text-sm truncate">@{d.dominio}</div>
-                  <div className="text-[11px] text-slate-500">{qtd} e-mail(s) gerado(s)</div>
+                  <div className="text-[11px] text-slate-500">{d.dominio === ENTRADA ? 'entrada: recebe o que os Gmails encaminham · ' : ''}{qtd} e-mail(s)</div>
                 </div>
                 <Badge tone={d.ativo ? 'green' : 'slate'}>{d.ativo ? 'em uso' : 'pausado'}</Badge>
                 <Button size="sm" variant="ghost" onClick={() => act.atualizarDominio(d.id, { ativo: !d.ativo })}>{d.ativo ? 'Pausar' : 'Usar'}</Button>
