@@ -11,7 +11,7 @@ orçamento de nada.
 1. Abra o Supabase do projeto, menu **SQL Editor**.
 2. Cole o conteúdo inteiro de `supabase/sql/57_copiloto.sql` e clique em **Run**. Depois faça o mesmo com `supabase/sql/58_copiloto_permissoes.sql`.
 
-O fim desse arquivo já agenda a leitura a cada 15 minutos. Ela só começa a funcionar depois do passo 3.
+O Copiloto não roda sozinho: os dados só são lidos quando alguém clica em **Atualizar Agora** na área Anúncios.
 
 ## 2. Publicar a função que faz a leitura
 

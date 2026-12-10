@@ -2,7 +2,7 @@
 -- Traz para a Central o que o "Copiloto de Anúncios" do claude.ai fazia: gasto por anúncio e por dia na Meta,
 -- vendas por anúncio na Leona (e na Leona2 do México), e o motor que recomenda pausar, ficar de olho, escalar e testar.
 --
--- Quem grava: a função "copiloto-sync" (supabase/painel/copiloto-sync.ts), com a service_role, a cada 15 minutos.
+-- Quem grava: a função "copiloto-sync" (supabase/painel/copiloto-sync.ts), com a service_role, quando alguém clica em "Atualizar Agora".
 -- Quem lê: só quem tem acesso ao financeiro (public.is_finance()), porque são números de gasto e faturamento.
 -- As regras (metas por produto, ROAS mínimo etc.) ficam em cop_config e são editadas na Central (Anúncios → Regras).
 --
@@ -10,7 +10,6 @@
 --   1) rodar este arquivo no SQL Editor;
 --   2) publicar a função copiloto-sync (Verify JWT DESLIGADO) e conferir os segredos META_TOKEN,
 --      LEONA_TOKEN_VINICIUS e LEONA_TOKEN_UGW (ver o cabeçalho da função);
---   3) rodar o bloco do cron no fim deste arquivo.
 
 -- contas de anúncio da Meta (usar = entra na leitura; por padrão as "CONTA DÓLAR 2 a 7" e as da BM do México)
 create table if not exists public.cop_contas (
@@ -136,9 +135,6 @@ grant update (usar) on public.cop_contas to authenticated;
 -- tempo real: a tela se atualiza sozinha quando a função termina uma leitura
 alter publication supabase_realtime add table public.cop_sync, public.cop_config;
 
--- ------------------------------------------------------------------ cron (rodar depois de publicar a função)
--- A cada 15 minutos relê os últimos 3 dias; uma vez por dia (04:20 de Brasília) relê 30 dias inteiros.
-select cron.unschedule('copiloto-sync') where exists (select 1 from cron.job where jobname = 'copiloto-sync');
-select cron.schedule('copiloto-sync', '*/15 * * * *', $$ select public.call_function('copiloto-sync'); $$);
-select cron.unschedule('copiloto-sync-30d') where exists (select 1 from cron.job where jobname = 'copiloto-sync-30d');
-select cron.schedule('copiloto-sync-30d', '20 7 * * *', $$ select public.call_function('copiloto-sync?dias=30'); $$);
+-- ------------------------------------------------------------------ sem agendamento
+-- A leitura NÃO roda sozinha: só quando alguém clica em "Atualizar Agora" na Central (pedido do dono, 10/12/2026).
+-- O agendamento que existia aqui é desligado pelo 59_copiloto_sem_agendamento.sql.
