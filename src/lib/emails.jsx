@@ -22,9 +22,13 @@ export function plataformaDe(de = '', assunto = '') {
   return 'outro'
 }
 
+// links no texto: os números dentro deles (ex.: support.google.com/mail/answer/10957) não são código
+const RE_LINK = /\bhttps?:\/\/[^\s<>"'`]+|\bwww\.[^\s<>"'`]+/gi
+const semLinks = (s = '') => String(s ?? '').replace(RE_LINK, ' ')
+
 /** acha o código de confirmação no assunto / texto (Meta manda "FB-12345", WhatsApp "123-456", outros 4 a 8 dígitos) */
 export function acharCodigo(assunto = '', texto = '') {
-  texto = String(texto ?? '').replace(/https?:\/\/\S+/g, ' ') // número dentro de link não é código
+  assunto = semLinks(assunto); texto = semLinks(texto)
   const tudo = `${assunto}\n${texto}`
   const limpa = (c) => c.replace(/[\s-]/g, '')
   let m = tudo.match(/\bFB-(\d{5,8})\b/)
@@ -35,6 +39,25 @@ export function acharCodigo(assunto = '', texto = '') {
   if (m) return limpa(m[1])
   m = texto.match(/\b(\d{3}-\d{3}|\d{6})\b/)
   return m ? limpa(m[1]) : null
+}
+
+const desfazHtml = (u) => u.replace(/&amp;/g, '&').replace(/&#61;|&#x3d;/gi, '=')
+/** todos os links do texto e dos href do HTML, sem pontuação no fim */
+function linksDe(texto = '', html = '') {
+  const daqui = String(texto ?? '').match(RE_LINK) ?? []
+  const hrefs = [...String(html ?? '').matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((x) => desfazHtml(x[1]))
+  return [...daqui, ...hrefs].map((u) => u.replace(/[.,;:!?)\]}>]+$/, '')).filter((u) => /^https?:\/\//i.test(u))
+}
+
+/** link para confirmar (o Gmail manda só um link, sem código, para liberar o encaminhamento) */
+export function acharLink(assunto = '', texto = '', html = '') {
+  const links = linksDe(texto, html)
+  // encaminhamento do Gmail: mail-settings.google.com/mail/vf-... (ou mail.google.com/mail/vf-...)
+  const gmail = links.find((u) => /^https:\/\/(mail-settings|mail|isolated\.mail)\.google\.com\/mail\/(u\/\d+\/)?vf-/i.test(u))
+  if (gmail) return gmail
+  // outros: só se o e-mail fala em confirmar e o link também tem cara de confirmação
+  if (!/confirm|verifi|verify|ativar|activate/i.test(`${assunto}\n${semLinks(texto)}`)) return null
+  return links.find((u) => /confirm|verif|activate|ativar/i.test(u.replace(/^https?:\/\/[^/]+/, ''))) ?? null
 }
 
 // ------------------------------------------------------------------ nomes com cara de gente
@@ -159,7 +182,13 @@ export function EmailsProvider({ children }) {
 
   const em = useMemo(() => {
     if (!raw || TABLES.some((t) => !raw[t])) return null
-    const msgs = [...raw.email_mensagens].sort((a, b) => b.recebido_em.localeCompare(a.recebido_em))
+    // código e link calculados de novo aqui: corrige mensagens antigas (ex.: número de um link do Google lido como código)
+    const msgs = raw.email_mensagens.map((m) => {
+      const temTexto = m.texto || m.assunto
+      const link = acharLink(m.assunto, m.texto, m.html)
+      const codigo = temTexto ? acharCodigo(m.assunto, m.texto) : m.codigo
+      return { ...m, codigo, link }
+    }).sort((a, b) => b.recebido_em.localeCompare(a.recebido_em))
     const porEndereco = {}
     for (const m of msgs) (porEndereco[m.para] ??= []).push(m)
     return { dominios: raw.email_dominios, caixas: raw.email_caixas, mensagens: msgs, porEndereco }
@@ -215,6 +244,9 @@ function exemplo() {
   tempos.forEach((m, i) => mensagens.push(mensagemExemplo(caixas[i % 6], m)))
   // um e-mail sem código (aviso comum) e um para endereço que não foi gerado aqui
   mensagens.push({ id: uid(), caixa_id: caixas[1].id, para: caixas[1].endereco, de: 'advertise-noreply@support.facebook.com', de_nome: 'Meta Ads', assunto: 'Sua conta de anúncios foi criada', texto: 'Parabéns! Sua conta de anúncios está pronta. Acesse o Gerenciador de Anúncios para criar sua primeira campanha.', codigo: null, plataforma: 'meta', lido: true, recebido_em: iso(400), created_at: iso(400) })
+  // confirmação de encaminhamento do Gmail: só um link, sem código
+  const gTexto = `Para permitir que ${caixas[2].endereco.split('@')[0]}@gmail.com encaminhe e-mails automaticamente para o seu endereço, clique no link abaixo para confirmar a solicitação:\n\nhttps://mail-settings.google.com/mail/vf-%5BANGjdJ8exemplo%5D-exemplo123\n\nSe o link não funcionar, copie e cole numa janela nova do navegador.\n\nSe você não aprovar esta solicitação, não é preciso fazer nada. Saiba mais em https://support.google.com/mail/answer/10957\n\nEquipe do Gmail`
+  mensagens.push({ id: uid(), caixa_id: caixas[2].id, para: caixas[2].endereco, de: 'forwarding-noreply@google.com', de_nome: 'Equipe do Gmail', assunto: `(#7213048856) Confirmação de encaminhamento do Gmail - Receber e-mails de ${caixas[2].endereco.split('@')[0]}@gmail.com`, texto: gTexto, codigo: '10957', plataforma: 'outro', lido: false, recebido_em: iso(5), created_at: iso(5) })
   mensagens.push({ id: uid(), caixa_id: null, para: `contato@${DOMINIO_EX}`, de: 'noreply@whatsapp.com', de_nome: 'WhatsApp', assunto: 'Código de verificação do WhatsApp', texto: 'Seu código do WhatsApp: 552-901', codigo: '552901', plataforma: 'whatsapp', lido: false, recebido_em: iso(45), created_at: iso(45) })
   return {
     email_dominios: [{ id: uid(), dominio: DOMINIO_EX, ativo: true, created_at: iso(60 * 24 * 10) }],
