@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, supabaseBackend } from './backendSupabase'
 import { demoBackend } from './backendDemo'
-import { DEFAULT_SETTINGS, isWarming, seenToday, viewStatus } from './constants'
+import { DEFAULT_SETTINGS, inStatus, isWarming, seenToday, viewStatus } from './constants'
 import { pendingOf } from './pending'
 import { addDaysISO, daysSince, daysUntil, fmtPhone, todayISO, analysisHours } from './utils'
 import { playAlertSound, showLocalNotification } from './notify'
@@ -113,6 +113,8 @@ export function StoreProvider({ user, children }) {
     const byStatus = {}
     // por situação de exibição: Chips Fortes e Aquecimento saem de Ativos/Estoque e têm aba própria
     for (const c of data.chips) (byStatus[viewStatus(c)] ??= []).push(c)
+    // Leona (aba e número do menu) = todos os conectados na Leona, inclusive os Chips Fortes, igual à tabela Todos os Números
+    byStatus.ativo = data.chips.filter((c) => inStatus(c, 'ativo'))
     const overdueAnalysis = (byStatus.em_analise ?? []).filter((c) => analysisHours(c) >= (s.analysis_alert_hours ?? 30))
     const rechargeDue = data.chips.filter((c) => c.status !== 'perdido' && c.recharge_due_at && daysUntil(c.recharge_due_at) <= s.recharge_warn_days)
       .sort((a, b) => a.recharge_due_at.localeCompare(b.recharge_due_at))

@@ -167,7 +167,7 @@ export default function Dashboard({ go, nav }) {
 
   const strong = derived.strong ?? []
   const strongLeona = strong.filter((c) => !isWarming(c)).length
-  const inLeona = n('ativo') + strongLeona // conectados na Leona (fortes também rodam lá)
+  const inLeona = n('ativo') // conectados na Leona (já inclui os Chips Fortes)
   const problems = n('desconectado') + n('restricao') + n('em_analise')
   const health = inLeona + problems ? Math.round((inLeona / (inLeona + problems)) * 100) : null
   // 24h atrás

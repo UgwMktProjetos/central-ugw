@@ -164,9 +164,10 @@ export function useFrota() {
   const frota = useMemo(() => {
     if (!bruto) return null
     const chipPorId = new Map(data.chips.map((c) => [c.id, c]))
-    const ligados = new Set(bruto.perfis.map((p) => p.chip_id).filter(Boolean))
+    const ligados = new Set(bruto.perfis.filter((p) => p.app !== 'comum').map((p) => p.chip_id).filter(Boolean))
     const aparelhos = bruto.aparelhos.map((a) => {
-      const perfis = bruto.perfis.filter((p) => p.aparelho_id === a.id).map((p) => {
+      // só WhatsApp Business conta: o WhatsApp comum não é usado (fica fora da lista e da contagem)
+      const perfis = bruto.perfis.filter((p) => p.aparelho_id === a.id && p.app !== 'comum').map((p) => {
         const chip = p.chip_id ? chipPorId.get(p.chip_id) ?? null : null
         return { ...p, chip, leonaAtivo: naLeona(p, chip), alerta: alertaPerfil(p, chip) }
       })
