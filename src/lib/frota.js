@@ -33,19 +33,20 @@ export const TIPO = [
 export const APP = [{ value: 'business', label: 'WhatsApp Business' }, { value: 'comum', label: 'WhatsApp Comum' }]
 export const labelDe = (lista, v) => lista.find((o) => o.value === (v ?? ''))?.label ?? (v || '—')
 
+/** Perfil com WhatsApp conectado na Leona: NUNCA abrir o WhatsApp dele (regra do Vinícius) */
+export const naLeona = (perfil, chip) => !!perfil.leona || (chip?.status === 'ativo' && chip.platform !== 'Chip Flow')
+
 /** Situação de reconexão de um perfil: o que fazer e com que urgência (nivel 2 = agora, 1 = em breve, 0 = ok) */
 export function alertaPerfil(perfil, chip) {
   if (chip?.status === 'desconectado') return { nivel: 2, tone: 'red', label: 'Caiu: Reconectar', dica: 'O chip está desconectado na Central.' }
-  if (perfil.ultimo_acesso) {
-    const dias = Math.floor((Date.now() - new Date(perfil.ultimo_acesso).getTime()) / DIA)
-    const limite = new Date(new Date(perfil.ultimo_acesso).getTime() + DIAS_LIMITE * DIA)
-    const data = limite.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-    if (dias >= DIAS_LIMITE) return { nivel: 2, tone: 'red', label: `${dias} Dias Sem Abrir`, dica: `Passou de ${DIAS_LIMITE} dias: o WhatsApp deve ter desconectado a Leona. Abra o perfil e reconecte.` }
-    if (dias >= DIAS_AVISO) return { nivel: 1, tone: 'amber', label: `Abrir Até ${data}`, dica: `Aberto há ${dias} dias. Abra o WhatsApp deste perfil até ${data} para não desconectar.` }
-    return { nivel: 0, tone: 'green', label: dias === 0 ? 'Aberto Hoje' : `Aberto há ${dias} ${dias === 1 ? 'Dia' : 'Dias'}`, dica: `Prazo: ${data}.` }
-  }
-  if (perfil.leona || chip?.status === 'ativo') return { nivel: 1, tone: 'slate', label: 'Sem Data de Acesso', dica: 'Anote quando o WhatsApp deste perfil foi aberto (botão Abri Agora).' }
-  return null
+  // conectado na Leona: não se abre o WhatsApp, então não há aviso de "abrir até"
+  if (naLeona(perfil, chip) || !perfil.ultimo_acesso) return null
+  const dias = Math.floor((Date.now() - new Date(perfil.ultimo_acesso).getTime()) / DIA)
+  const limite = new Date(new Date(perfil.ultimo_acesso).getTime() + DIAS_LIMITE * DIA)
+  const data = limite.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+  if (dias >= DIAS_LIMITE) return { nivel: 2, tone: 'red', label: `${dias} Dias Sem Usar`, dica: `Passou de ${DIAS_LIMITE} dias sem usar o WhatsApp deste perfil: confira se ainda está conectado.` }
+  if (dias >= DIAS_AVISO) return { nivel: 1, tone: 'amber', label: `Usar Até ${data}`, dica: `Sem uso há ${dias} dias. Use o WhatsApp deste perfil até ${data} para não desconectar.` }
+  return { nivel: 0, tone: 'green', label: dias === 0 ? 'Usado Hoje' : `Usado há ${dias} ${dias === 1 ? 'Dia' : 'Dias'}`, dica: `Prazo: ${data}.` }
 }
 
 // ---------------------------------------------------------------- dados
@@ -156,7 +157,7 @@ export function useFrota() {
     removerAparelho: (id) => run(() => store.remover('aparelhos', id), 'Aparelho apagado'),
     salvarPerfil: (row) => run(() => store.salvar('aparelho_perfis', row), row.id ? 'Perfil atualizado' : 'Perfil criado'),
     removerPerfil: (id) => run(() => store.remover('aparelho_perfis', id), 'Perfil apagado'),
-    abriAgora: (p) => run(() => store.salvar('aparelho_perfis', { id: p.id, ultimo_acesso: new Date().toISOString() }), `${p.nome}: aberto agora`),
+    abriAgora: (p) => run(() => store.salvar('aparelho_perfis', { id: p.id, ultimo_acesso: new Date().toISOString() }), `${p.nome}: usado agora`),
     chave: (nova) => store.chave(nova),
   }), [run, store])
 
@@ -167,7 +168,7 @@ export function useFrota() {
     const aparelhos = bruto.aparelhos.map((a) => {
       const perfis = bruto.perfis.filter((p) => p.aparelho_id === a.id).map((p) => {
         const chip = p.chip_id ? chipPorId.get(p.chip_id) ?? null : null
-        return { ...p, chip, alerta: alertaPerfil(p, chip) }
+        return { ...p, chip, leonaAtivo: naLeona(p, chip), alerta: alertaPerfil(p, chip) }
       })
       // chips com o Celular deste aparelho que ainda não estão em nenhum perfil
       const soltos = data.chips.filter((c) => c.celular === a.codigo && !ligados.has(c.id) && c.status !== 'perdido')
@@ -177,8 +178,8 @@ export function useFrota() {
     return {
       aparelhos,
       perfis,
-      reconectar: perfis.filter((p) => p.alerta?.nivel >= 1 && p.alerta.tone !== 'slate').sort((x, y) => y.alerta.nivel - x.alerta.nivel),
-      semData: perfis.filter((p) => p.alerta?.tone === 'slate'),
+      reconectar: perfis.filter((p) => p.alerta?.nivel >= 1).sort((x, y) => y.alerta.nivel - x.alerta.nivel),
+      naLeona: perfis.filter((p) => p.leonaAtivo),
       codigos: new Set(bruto.aparelhos.map((a) => a.codigo)),
     }
   }, [bruto, data.chips])
