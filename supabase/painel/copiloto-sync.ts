@@ -116,8 +116,10 @@ async function lerConta(conta: any, de: string, ate: string, token: string) {
   const conjIds = [...new Set(ins.map((x: any) => String(x.adset_id || '')).filter(Boolean))]
   const conjuntos: any[] = []
   for (let i = 0; i < conjIds.length; i += 50) {
-    const r = await graph('/', { ids: conjIds.slice(i, i + 50).join(','), fields: 'id,name,campaign_id,daily_budget,lifetime_budget' }, token)
-    conjuntos.push(...Object.values(r))
+    // (o parâmetro ?ids= foi desativado pela Meta a partir da v26; o filtro por id na conta faz o mesmo)
+    const r = await graphAll(act + '/adsets', { fields: 'id,name,campaign_id,daily_budget,lifetime_budget', limit: 100,
+      filtering: [{ field: 'id', operator: 'IN', value: conjIds.slice(i, i + 50) }] }, token)
+    conjuntos.push(...r)
   }
   // histórico de orçamento das últimas 48 h (qualquer origem)
   const desde = Math.floor((Date.now() - 48 * 3600000) / 1000)

@@ -106,7 +106,7 @@ export function buildModel(raw, cfgIn, opts = {}) {
   // Anúncio ainda sem venda herda a operação da conta de anúncio (a que mais vende nela).
   const opConta = {}
   allAds.forEach((a) => { const o = opConta[a.acct] || (opConta[a.acct] = { v: 0, u: 0 }); o.v += a.opV || 0; o.u += a.opU || 0 })
-  const opDe = (v, u, acct) => (u > v ? 'ugw' : v > 0 ? 'vini' : acct && opConta[acct] && opConta[acct].v + opConta[acct].u > 0 ? (opConta[acct].u > opConta[acct].v ? 'ugw' : 'vini') : '')
+  const opDe = (v, u, acct) => (u > v ? 'ugw' : v > 0 ? 'vini' : acct && opConta[acct] && opConta[acct].v + opConta[acct].u > 0 ? (opConta[acct].u > opConta[acct].v ? 'ugw' : 'vini') : acct && /\bugw\b/i.test(acctName(acct)) ? 'ugw' : '')
   allAds.forEach((a) => { a.op = opDe(a.opV || 0, a.opU || 0, a.acct) })
   Object.values(accts).forEach((c) => { c.op = opDe(0, 0, c.id) })
   const byId = {}
