@@ -130,7 +130,8 @@ begin
     timeout_milliseconds := 60000
   );
   begin
-    insert into public.rotinas_chamadas (request_id, rotina) values (rid, fn) on conflict do nothing;
+    -- 'meta-gasto?dias=3' conta como 'meta-gasto'
+    insert into public.rotinas_chamadas (request_id, rotina) values (rid, split_part(fn, '?', 1)) on conflict do nothing;
   exception when others then null;  -- a anotação nunca pode atrapalhar a chamada
   end;
 end $$;
