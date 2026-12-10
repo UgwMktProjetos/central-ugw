@@ -24,6 +24,7 @@ import LeonaErrosView from './views/LeonaErrosView'
 import { AgendaProvider, useAgenda } from './lib/agenda'
 import AgendaView from './views/AgendaView'
 import PostitsView from './views/PostitsView'
+import RotinasView from './views/RotinasView'
 import TestesConexaoView from './views/TestesConexaoView'
 import FrotaView from './views/FrotaView'
 import { TestesProvider } from './lib/testes'
@@ -238,6 +239,7 @@ const NAV = [
   { key: 'pausas', label: 'Quedas e Pausas', title: 'Quedas e Pausas', icon: '⏸', grupo: 'leona' },
   { key: 'vistos', label: 'Vistos Hoje', title: 'Chips Vistos Hoje', icon: '✓', grupo: 'historico' },
   { key: 'historico', label: 'Histórico', icon: '↺' },
+  { key: 'rotinas', label: 'Rotinas', title: 'Saúde das Rotinas', icon: '♥', area: 'todas' },
   { key: 'ajustes', label: 'Ajustes', icon: '⚙', area: 'todas' },
 ]
 
@@ -351,6 +353,7 @@ function Shell() {
           <SideItem active={route.view === 'erros'} onClick={() => nav('erros')} icon="⚠" label="Erros do Leona" count={errosNovos || null} hot hotCls="bg-red-500 text-white" />
         </Pasta>
         <div className="h-px bg-white/10 my-3" />
+        <SideItem active={route.view === 'rotinas'} onClick={() => nav('rotinas')} icon="♥" label="Saúde das Rotinas" />
         <SideItem active={route.view === 'ajustes'} onClick={() => nav('ajustes')} icon="⚙" label="Ajustes" />
         <div className="mt-auto px-3 pt-4 text-[11px] text-slate-500">
           {derived.me?.name} {IS_DEMO && <span className="text-amber-400">· demo</span>}
@@ -434,6 +437,7 @@ function Shell() {
         {route.view === 'descanso' && <DescansoView />}
         {route.view === 'fortes' && <StrongView />}
         {route.view === 'historico' && <HistoryView />}
+        {route.view === 'rotinas' && <RotinasView />}
         {route.view === 'ajustes' && <SettingsView />}
       </main>
 
