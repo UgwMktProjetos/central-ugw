@@ -136,7 +136,7 @@ export function Topo({ periodo: comPeriodo = true }) {
     <div className="space-y-3 mb-4">
       {previa && (
         <div className="rounded-xl bg-sky-500/10 ring-1 ring-sky-500/30 px-4 py-3 text-sm text-sky-100">
-          <b>Dados de exemplo.</b> As tabelas do Copiloto ainda não existem no Supabase, então esta tela mostra anúncios fictícios só para você conhecer. Para ligar de verdade: rodar <code>supabase/sql/43_copiloto.sql</code> e publicar a função <code>copiloto-sync</code> (passo a passo no COMO-LIGAR-COPILOTO.md).
+          <b>Dados de exemplo.</b> As tabelas do Copiloto ainda não existem no Supabase, então esta tela mostra anúncios fictícios só para você conhecer. Para ligar de verdade: rodar <code>supabase/sql/57_copiloto.sql</code> e publicar a função <code>copiloto-sync</code> (passo a passo no COMO-LIGAR-COPILOTO.md).
         </div>
       )}
       {erro && <div className="rounded-xl bg-red-500/15 ring-1 ring-red-500/40 px-4 py-3 text-sm text-red-100"><b>Não consegui ler os dados do Copiloto.</b> {erro}</div>}

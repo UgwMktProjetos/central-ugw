@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import ImportModal from '../components/ImportModal'
 import { useFlows } from '../components/flows'
 import { Button, Card, Input, Select, StatusPill, StrongTag } from '../components/ui'
-import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, sourceOf, STAGE, STATUS } from '../lib/constants'
+import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
 import { cx, daysSince, digits, downloadFile, fmtDate, fmtDateTime, fmtPhone, toCSV, todayISO } from '../lib/utils'
@@ -19,7 +19,7 @@ const statusLabel = (c) => (baseStatus(c) === 'estoque' && c.stage ? `Estoque ·
 const PLATFORMS = [{ value: '', label: 'Leona e ChipFlow' }, { value: 'leona', label: 'Leona' }, { value: 'chipflow', label: 'ChipFlow' }]
 const SUBFILTERS = {
   leona: [{ value: '', label: 'Todas as Operações' }, { value: 'vini', label: 'Empresa VINICIUS VIEIRA', test: (c) => sourceOf(c) === 'Operação Vinícius' }, { value: 'mexico', label: 'Empresa João Vitor de Melo', test: (c) => sourceOf(c) === 'Operação UGW' }],
-  chipflow: [{ value: '', label: 'Todos do ChipFlow' }, { value: 'quebra', label: 'Quebra Galho', test: isQuebraGalho }, { value: 'fortes', label: 'Chips Fortes', test: isStrong }],
+  chipflow: [{ value: '', label: 'Todos do ChipFlow' }, { value: 'quebra', label: 'Quebra Galho', test: isQuebraGalho }, { value: 'fortes', label: 'Chips Fortes (Todos)', test: showsStrong, todos: true }],
 }
 // colunas que começam escondidas (dá para ligar no botão "Colunas"); a escolha fica salva neste navegador
 const DEFAULT_HIDDEN = ['operation', 'drops', 'recharge', 'assignee']
@@ -45,7 +45,10 @@ export default function NumbersView() {
   const [platform, setPlatform] = usePref('numeros.plataforma', '')
   const [sub, setSub] = usePref('numeros.sub', '')
   const [aparelho, setAparelho] = usePref('numeros.aparelho', '') // '' = todos · '-' = sem celular
-  const subTest = SUBFILTERS[platform]?.find((o) => o.value === sub)?.test
+  const subOpt = SUBFILTERS[platform]?.find((o) => o.value === sub)
+  const subTest = subOpt?.test
+  // Chips Fortes (Todos): traz os fortes de qualquer situação (desconectados, Leona e ChipFlow), não só os do ChipFlow
+  const platformFiltro = subOpt?.todos ? '' : platform
   // ordem padrão: pelo chip (TIM 01, TIM 02, … TIM 10)
   const [sort, setSort] = usePref('numeros.ordem', { key: 'nickname', dir: 1 })
   const [importing, setImporting] = useState(false)
@@ -69,7 +72,7 @@ export default function NumbersView() {
   const rows = useMemo(() => {
     const dq = digits(q); const lq = q.toLowerCase()
     const list = data.chips
-      .filter((c) => (!status || inStatus(c, status)) && inPlatform(c, platform) && (!subTest || subTest(c))
+      .filter((c) => (!status || inStatus(c, status)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
         && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho)))
       .filter((c) => !q || (dq && digits(c.number).includes(dq)) || [c.nickname, c.offer, c.device, c.carrier, c.connection_ref, c.notes, c.caracteristicas, c.running_on, c.wa_account, sourceOf(c)]
         .some((v) => (v ?? '').toLowerCase().includes(lq)))
@@ -109,7 +112,7 @@ export default function NumbersView() {
       // empate (mesmo chip): desempata pelo telefone
       return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.c.number.localeCompare(b.c.number)
     })
-  }, [data.chips, aparelho, stats, q, status, platform, subTest, sort, derived])
+  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived])
 
   const totals = useMemo(() => {
     const t = { n: rows.length, cost: 0, drops: 0, byStatus: {} }

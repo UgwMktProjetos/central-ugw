@@ -1,11 +1,13 @@
 // Agenda da UGW: calendário compartilhado (notas do dia, tarefas com responsável e o que foi feito).
 // Tabela public.agenda_itens (supabase/sql/27_agenda.sql), ao vivo para todo o time.
 // Sem a tabela (prévia / demo), usa exemplos guardados neste navegador.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './backendSupabase'
 import { IS_DEMO, useStore } from './store'
 import { comCor } from './cores'
-import { addDaysISO, todayISO, uid } from './utils'
+import { addDaysISO, fmtDate, todayISO, uid } from './utils'
+import { playAlertSound, showLocalNotification } from './notify'
+import { Button, Modal } from '../components/ui'
 
 const LOCAL_KEY = 'cc-agenda-previa-v4'
 const isMissingTable = (e) => /does not exist|schema cache|PGRST205|42P01/i.test(String(e?.message ?? e))
@@ -24,6 +26,68 @@ export const tagDe = (k) => TAGS.find((t) => t.key === k) ?? null
 /** todo post-it tem cor (o branco é só do Review do Dia): sem etiqueta, tarefa vira Tasks a Fazer e o resto vira Avisos */
 export const tagPadrao = (tipo) => (tipo === 'tarefa' ? 'afazer' : 'aviso')
 export const corItem = (i) => tagDe(i.tag) ?? tagDe(tagPadrao(i.tipo))
+
+/** cores das pessoas na Agenda (fundo de post-it claro, texto escuro). Uma tarefa de várias pessoas mistura as cores. */
+export const CORES_PESSOA = [
+  { key: 'azul', nome: 'Azul', hex: '#93c5fd' },
+  { key: 'verde', nome: 'Verde', hex: '#86efac' },
+  { key: 'roxo', nome: 'Roxo', hex: '#d8b4fe' },
+  { key: 'rosa', nome: 'Rosa', hex: '#f9a8d4' },
+  { key: 'laranja', nome: 'Laranja', hex: '#fdba74' },
+  { key: 'amarelo', nome: 'Amarelo', hex: '#fde68a' },
+  { key: 'teal', nome: 'Verde-água', hex: '#5eead4' },
+  { key: 'vermelho', nome: 'Vermelho', hex: '#fca5a5' },
+  { key: 'lima', nome: 'Lima', hex: '#d9f99d' },
+  { key: 'ciano', nome: 'Ciano', hex: '#a5f3fc' },
+  { key: 'indigo', nome: 'Índigo', hex: '#a5b4fc' },
+  { key: 'pessego', nome: 'Pêssego', hex: '#fecaca' },
+]
+export const COR_TODOS = '#e5e7eb' // tarefa sem responsável (todo o time)
+/** cor de cada pessoa: a escolhida (settings.cores_pessoas) ou uma automática pela ordem de entrada no time */
+export function mapaCores(membros = [], escolhidas = {}) {
+  const m = {}
+  const usadas = new Set(Object.values(escolhidas ?? {}))
+  const livres = CORES_PESSOA.filter((c) => !usadas.has(c.key))
+  let k = 0
+  for (const p of membros) {
+    const esc = CORES_PESSOA.find((c) => c.key === escolhidas?.[p.user_id])
+    m[p.user_id] = esc ?? livres[k++ % Math.max(livres.length, 1)] ?? CORES_PESSOA[0]
+  }
+  return m
+}
+/** pessoas que dão a cor ao post-it: responsáveis da tarefa ou quem escreveu a nota */
+export const pessoasDoItem = (i) => (i.tipo === 'tarefa' ? respsDe(i).map((r) => r.user_id) : i.autor ? [i.autor] : [])
+/** fundo do post-it: uma cor, a mistura (degradê) de várias, cinza para "Todos" e branco para o review */
+export function fundoItem(i, cores) {
+  if (i.tipo === 'review') return { background: '#ffffff' }
+  const hex = pessoasDoItem(i).map((u) => cores?.[u]?.hex).filter(Boolean)
+  if (!hex.length) return { background: COR_TODOS }
+  if (hex.length === 1) return { background: hex[0] }
+  return { background: `linear-gradient(135deg, ${hex.join(', ')})` }
+}
+
+/** posição do post-it no dia: a ordem manual ou, sem ela, tarefas antes de notas, feitas no fim, mais antigas em cima */
+const PESO_TIPO = { tarefa: 0, nota: 1, feito: 2, review: 3 }
+export const chaveOrdem = (i) => (i.ordem ?? ((PESO_TIPO[i.tipo] ?? 2) + (i.feito ? 0.5 : 0)) * 1e14 + (Date.parse(i.created_at) || 0))
+export const porOrdem = (a, b) => chaveOrdem(a) - chaveOrdem(b) || String(a.id).localeCompare(String(b.id))
+
+/** responsáveis de uma tarefa: [{ user_id, name }] (vazio = Todos). Lê a lista nova e, se não houver, o campo antigo. */
+export function respsDe(i) {
+  if (i?.responsaveis?.length) return i.responsaveis.map((id, k) => ({ user_id: id, name: i.responsaveis_nomes?.[k] || '' }))
+  return i?.responsavel ? [{ user_id: i.responsavel, name: i.responsavel_nome || '' }] : []
+}
+export const ehResp = (i, uid) => respsDe(i).some((r) => r.user_id === uid)
+/** tarefa é da pessoa: ela está entre os responsáveis ou a tarefa é de Todos */
+export const tarefaDe = (i, uid) => !respsDe(i).length || ehResp(i, uid)
+export const nomesResp = (i) => respsDe(i).map((r) => r.name).filter(Boolean).join(', ') || 'Todos'
+/** campos para gravar a lista de responsáveis (o 1º também vai no campo antigo) */
+export function camposResp(lista) {
+  const l = (Array.isArray(lista) ? lista : lista ? [lista] : []).filter((r) => r?.user_id)
+  return {
+    responsavel: l[0]?.user_id ?? null, responsavel_nome: l[0]?.name ?? null,
+    responsaveis: l.length ? l.map((r) => r.user_id) : null, responsaveis_nomes: l.length ? l.map((r) => r.name ?? '') : null,
+  }
+}
 
 /** dia local (yyyy-mm-dd) de uma data/hora */
 export const diaDe = (v) => (v ? new Date(v).toLocaleDateString('en-CA') : null)
@@ -117,25 +181,67 @@ export function AgendaProvider({ children }) {
     try { await fn(); await reload(); if (ok) toast(ok) } catch (e) { toast(e.message || String(e), 'err', 6000) }
   }, [toast, reload])
 
+  // aviso quando alguém passa uma tarefa para mim (pop-up + som + notificação do sistema).
+  // Guarda neste navegador quais já foram avisadas, para avisar também do que chegou com a Central fechada.
+  const avisadas = useRef(null)
+  const [novas, setNovas] = useState([])
+  const marcarAvisada = useCallback((keys) => {
+    if (!avisadas.current || !me?.user_id) return
+    keys.forEach((k) => avisadas.current.add(k))
+    try { localStorage.setItem(`ugw-tarefas-avisadas-${me.user_id}`, JSON.stringify([...avisadas.current].slice(-500))) } catch { /* sem storage */ }
+  }, [me?.user_id])
+  useEffect(() => {
+    if (!itens || !me?.user_id) return
+    const chave = (i) => `${i.id}:${me.user_id}`
+    const minhas = itens.filter((i) => i.tipo === 'tarefa' && !i.feito && ehResp(i, me.user_id) && i.autor !== me.user_id)
+    if (!avisadas.current) {
+      let salvo = null
+      try { salvo = JSON.parse(localStorage.getItem(`ugw-tarefas-avisadas-${me.user_id}`)) } catch { /* nada */ }
+      avisadas.current = new Set(salvo ?? [])
+      if (!salvo) { marcarAvisada(minhas.map(chave)); return } // 1ª vez neste navegador: não avisa do que já existia
+    }
+    const chegaram = minhas.filter((i) => !avisadas.current.has(chave(i)))
+    if (!chegaram.length) return
+    marcarAvisada(chegaram.map(chave))
+    setNovas((v) => [...v, ...chegaram.filter((i) => !v.some((x) => x.id === i.id))])
+    playAlertSound()
+    const t = chegaram[0]
+    showLocalNotification(chegaram.length > 1 ? `📌 ${chegaram.length} tarefas novas para você` : `📌 ${t.autor_nome || 'Alguém'} te passou uma tarefa`,
+      chegaram.map((i) => i.texto).join(' · ').slice(0, 180), `tarefa-${t.id}`, './#/agenda')
+  }, [itens, me?.user_id, marcarAvisada])
+
   const act = useMemo(() => {
     const autor = { autor: me?.user_id ?? null, autor_nome: me?.name ?? null }
     return {
       nota: (dia, texto, tag) => run(() => store.add({ dia, tipo: 'nota', texto, tag: tag || tagPadrao('nota'), ...autor })),
       review: (dia, texto, pendente) => run(() => store.add({ dia, tipo: 'review', texto: texto || '', pendente: pendente || null, ...autor }), 'Review do dia salvo'),
       feito: (dia, texto, tag) => run(() => store.add({ dia, tipo: 'feito', texto, tag: tag || tagPadrao('feito'), ...autor })),
-      tarefa: (dia, texto, resp, tag) => run(() => store.add({ dia, tipo: 'tarefa', texto, tag: tag || tagPadrao('tarefa'), responsavel: resp?.user_id ?? null, responsavel_nome: resp?.name ?? null, ...autor })),
+      // resp: uma pessoa ou uma lista de pessoas ({ user_id, name }); vazio = Todos
+      tarefa: (dia, texto, resp, tag) => run(() => store.add({ dia, tipo: 'tarefa', texto, tag: tag || tagPadrao('tarefa'), ...camposResp(resp), ...autor })),
       marcar: (item, feito) => run(() => store.update(item.id, feito
         ? { feito: true, feito_por: me?.name ?? null, feito_em: new Date().toISOString() }
         : { feito: false, feito_por: null, feito_em: null })),
       editar: (item, texto) => run(() => store.update(item.id, { texto })),
       tag: (item, tag) => run(() => store.update(item.id, { tag: tag || null })),
-      atualizar: (item, patch) => run(() => store.update(item.id, patch)),
-      responsavel: (item, resp) => run(() => store.update(item.id, { responsavel: resp?.user_id ?? null, responsavel_nome: resp?.name ?? null })),
+      atualizar: (item, patch) => {
+        if (patch.responsaveis?.includes(me?.user_id)) marcarAvisada([`${item.id}:${me.user_id}`]) // eu mesmo me coloquei: sem aviso
+        return run(() => store.update(item.id, patch))
+      },
+      responsavel: (item, resp) => {
+        const c = camposResp(resp)
+        if (c.responsaveis?.includes(me?.user_id)) marcarAvisada([`${item.id}:${me.user_id}`])
+        return run(() => store.update(item.id, c))
+      },
       mover: (item, dia) => run(() => store.update(item.id, { dia }), 'Tarefa movida'),
+      // grava a ordem do dia inteiro (1º, 2º, 3º…): só muda quem mudou de lugar ou de dia
+      ordenar: (dia, lista) => run(() => Promise.all(lista.map((x, k) => {
+        const ordem = (k + 1) * 1000
+        return x.ordem === ordem && x.dia === dia ? null : store.update(x.id, { dia, ordem })
+      }))),
       excluir: (item) => run(() => store.remove(item.id)),
       resetPrevia: () => run(() => store.reset(), 'Prévia zerada'),
     }
-  }, [run, store, me?.user_id, me?.name])
+  }, [run, store, me?.user_id, me?.name, marcarAvisada])
 
   // tarefas abertas de dias que já passaram
   const atrasadas = useMemo(() => {
@@ -144,9 +250,31 @@ export function AgendaProvider({ children }) {
   }, [itens])
   const minhasHoje = useMemo(() => {
     const hoje = todayISO()
-    return (itens ?? []).filter((i) => i.tipo === 'tarefa' && !i.feito && i.dia <= hoje && (!i.responsavel || i.responsavel === me?.user_id)).length
+    return (itens ?? []).filter((i) => i.tipo === 'tarefa' && !i.feito && i.dia <= hoje && tarefaDe(i, me?.user_id)).length
   }, [itens, me?.user_id])
 
   const value = useMemo(() => ({ itens, atrasadas, minhasHoje, act, local: store.local }), [itens, atrasadas, minhasHoje, act, store.local])
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  const fecharAviso = () => setNovas([])
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <Modal open={novas.length > 0} onClose={fecharAviso} title={novas.length > 1 ? `📌 ${novas.length} tarefas novas para você` : '📌 Nova tarefa para você'}
+        footer={<>
+          <Button onClick={fecharAviso}>Ok, vi</Button>
+          <Button variant="primary" onClick={() => { fecharAviso(); window.location.hash = '/agenda' }}>Abrir a Agenda</Button>
+        </>}>
+        <div className="space-y-2">
+          {novas.map((i) => (
+            <div key={i.id} className="rounded-xl bg-sky-500/10 ring-1 ring-sky-400/30 px-3 py-2.5">
+              <div className="text-sm text-white whitespace-pre-wrap break-words">{i.texto}</div>
+              <div className="text-xs text-slate-400 mt-1">
+                De <b className="text-slate-200">{i.autor_nome || 'alguém do time'}</b> · {i.dia === todayISO() ? 'para hoje' : `para ${fmtDate(i.dia)}`}
+                {respsDe(i).length > 1 && ` · junto com ${respsDe(i).filter((r) => r.user_id !== me?.user_id).map((r) => r.name).join(', ')}`}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Modal>
+    </Ctx.Provider>
+  )
 }

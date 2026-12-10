@@ -1,4 +1,4 @@
--- 43: Copiloto de Anúncios dentro da Central (fase 1: só leitura).
+-- 57: Copiloto de Anúncios dentro da Central (fase 1: só leitura).
 -- Traz para a Central o que o "Copiloto de Anúncios" do claude.ai fazia: gasto por anúncio e por dia na Meta,
 -- vendas por anúncio na Leona (e na Leona2 do México), e o motor que recomenda pausar, ficar de olho, escalar e testar.
 --
@@ -8,8 +8,8 @@
 --
 -- Ordem para ligar:
 --   1) rodar este arquivo no SQL Editor;
---   2) publicar a função copiloto-sync (Verify JWT DESLIGADO) e cadastrar os segredos META_ACCESS_TOKEN,
---      LEONA_TOKEN_VENDAS e LEONA_TOKEN_MX (ver o cabeçalho da função);
+--   2) publicar a função copiloto-sync (Verify JWT DESLIGADO) e conferir os segredos META_TOKEN,
+--      LEONA_TOKEN_VINICIUS e LEONA_TOKEN_UGW (ver o cabeçalho da função);
 --   3) rodar o bloco do cron no fim deste arquivo.
 
 -- contas de anúncio da Meta (usar = entra na leitura; por padrão as "CONTA DÓLAR 2 a 7" e as da BM do México)

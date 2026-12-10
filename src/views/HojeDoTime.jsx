@@ -1,6 +1,6 @@
 // Visão Geral: avisos de tudo o que pede atenção agora + o dia de cada pessoa (tarefas da Agenda e Review do Dia).
 import { Card, SectionTitle } from '../components/ui'
-import { corItem, useAgenda } from '../lib/agenda'
+import { corItem, ehResp, respsDe, useAgenda } from '../lib/agenda'
 import { useEmails } from '../lib/emails'
 import { useFinance } from '../lib/finance'
 import { useLeonaErros } from '../lib/leonaErros'
@@ -69,9 +69,9 @@ export function TimeHoje({ nav }) {
   if (!itens) return null
   const membros = [...(data.members ?? [])].sort((a, b) => (a.user_id === me?.user_id ? -1 : b.user_id === me?.user_id ? 1 : a.name.localeCompare(b.name)))
   const tarefas = itens.filter((i) => i.tipo === 'tarefa')
-  const doDia = (uid) => tarefas.filter((t) => t.responsavel === uid && (t.dia === hoje || (t.dia < hoje && !t.feito)))
+  const doDia = (uid) => tarefas.filter((t) => ehResp(t, uid) && (t.dia === hoje || (t.dia < hoje && !t.feito)))
     .sort((a, b) => Number(a.feito) - Number(b.feito) || a.dia.localeCompare(b.dia))
-  const semDono = tarefas.filter((t) => !t.responsavel && !t.feito && t.dia <= hoje)
+  const semDono = tarefas.filter((t) => !respsDe(t).length && !t.feito && t.dia <= hoje)
   const review = (uid) => itens.find((i) => i.tipo === 'review' && i.dia === hoje && i.autor === uid)
 
   return (
@@ -101,7 +101,7 @@ export function TimeHoje({ nav }) {
                   <li key={t.id} className="flex items-start gap-2 text-sm">
                     <button onClick={() => act.marcar(t, !t.feito)} title={t.feito ? 'Desmarcar' : 'Marcar como feita'}
                       className={cx('mt-0.5 h-4 w-4 shrink-0 rounded-[3px] ring-1 grid place-items-center text-[10px] font-bold', t.feito ? 'bg-white text-black ring-white' : 'ring-white/30 hover:bg-white/10')}>{t.feito ? '✓' : ''}</button>
-                    <span className={cx('h-2 w-2 mt-1.5 shrink-0 rounded-full', corItem(t).dot)} />
+                    <span className="shrink-0 text-xs mt-0.5" title={corItem(t).label}>{corItem(t).icon}</span>
                     <span className={cx('flex-1 min-w-0 break-words', t.feito && 'line-through text-slate-500')}>{t.texto}</span>
                     {t.dia < hoje && !t.feito && <span className="text-[10px] text-orange-300 shrink-0">atrasada</span>}
                   </li>

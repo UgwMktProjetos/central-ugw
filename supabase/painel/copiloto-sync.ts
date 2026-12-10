@@ -10,12 +10,12 @@
 //   - o cron (header x-cron-secret), a cada 15 min relendo 3 dias, e uma vez por dia com ?dias=30;
 //   - o botão "Atualizar Agora" da Central, com o login de quem tem acesso ao financeiro.
 //
-// Segredos (Edge Functions → Secrets):
-//   META_ACCESS_TOKEN   token de Usuário do Sistema da Business Manager com a permissão ads_read
-//                       (Configurações do Negócio → Usuários do Sistema → Gerar Token). Precisa enxergar as contas.
-//   LEONA_TOKEN_VENDAS  token MCP da conta da Leona onde estão as vendas do Brasil (a que o Copiloto chamava de "Leona")
-//   LEONA_TOKEN_MX      token MCP da conta "Leona2" (México + CONTA DÓLAR 6). Opcional.
-//   META_API_VERSION    opcional (padrão v23.0)
+// Segredos (Edge Functions → Secrets): usa os MESMOS que o meta-gasto, o leona-vendas e o robô de quedas já usam.
+//   META_TOKEN            token da Meta (só precisa de ads_read para esta função)
+//   LEONA_TOKEN_VINICIUS  Leona 1: vendas do Brasil (a que o Copiloto chamava de "Leona")
+//   LEONA_TOKEN_UGW       Leona 2: México + CONTA DÓLAR 6 (a "Leona2" do Copiloto). Opcional.
+//   Se as contas forem outras, crie META_ACCESS_TOKEN, LEONA_TOKEN_VENDAS ou LEONA_TOKEN_MX: eles têm prioridade.
+//   META_API_VERSION      opcional (padrão v23.0)
 //
 // Teste manual pelo SQL: select public.call_function('copiloto-sync?dias=30');
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
@@ -273,9 +273,9 @@ Deno.serve(async (req) => {
     det.fx = fx; det.fxEm = new Date().toISOString()
 
     // ---------------- Meta
-    const metaToken = Deno.env.get('META_ACCESS_TOKEN')
+    const metaToken = (Deno.env.get('META_ACCESS_TOKEN') || Deno.env.get('META_TOKEN'))
     let metaOk = false
-    if (!metaToken) avisos.push('Falta o segredo META_ACCESS_TOKEN: o gasto da Meta não foi lido.')
+    if (!metaToken) avisos.push('Falta o segredo META_TOKEN: o gasto da Meta não foi lido.')
     else {
       const contas = await lerContas(metaToken)
       if (!contas.length) avisos.push('Nenhuma conta de anúncio marcada para leitura.')
@@ -334,8 +334,8 @@ Deno.serve(async (req) => {
     const fora: Record<string, number> = {}
     const vendasDia: Agg = {}
     let vendasOk = true
-    const tokBr = Deno.env.get('LEONA_TOKEN_VENDAS'), tokMx = Deno.env.get('LEONA_TOKEN_MX')
-    if (!tokBr) { avisos.push('Falta o segredo LEONA_TOKEN_VENDAS: as vendas do Brasil não foram lidas.'); vendasOk = false }
+    const tokBr = (Deno.env.get('LEONA_TOKEN_VENDAS') || Deno.env.get('LEONA_TOKEN_VINICIUS')), tokMx = (Deno.env.get('LEONA_TOKEN_MX') || Deno.env.get('LEONA_TOKEN_UGW'))
+    if (!tokBr) { avisos.push('Falta o segredo LEONA_TOKEN_VINICIUS: as vendas do Brasil não foram lidas.'); vendasOk = false }
     else {
       try {
         const v = await lerVendas(tokBr, de, hoje)
