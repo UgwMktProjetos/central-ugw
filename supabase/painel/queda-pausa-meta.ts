@@ -228,7 +228,14 @@ Deno.serve(async (req) => {
   const agora = new Date()
   const log = async (resultado: string, extra: Record<string, unknown> = {}) => {
     await admin.from('quedas_pausas').insert({ numero, resultado, teste, payload: body, detalhe: extra }).then(() => {}, () => {})
-    return json({ ok: true, numero, resultado, ...extra })
+    // Saúde das Rotinas (supabase/sql/54): erro ou pausa incompleta vira aviso. Pelo gatilho (call_function) o "ok": false
+    // já é registrado; pelo webhook da Leona registra aqui. Se a rotina_registrar ainda não existir, só ignora.
+    const falhou = resultado === 'erro' || resultado === 'pausou_com_falhas'
+    const erro = falhou ? String(extra.erro ?? 'não consegui pausar todas as campanhas') : undefined
+    if (!cronSecret && !teste) {
+      await admin.rpc('rotina_registrar', { p_rotina: 'queda-pausa-meta', p_ok: !falhou, p_mensagem: erro ?? resultado, p_maquina: 'Supabase' }).then(() => {}, () => {})
+    }
+    return json({ ok: !falhou, numero, resultado, ...(erro ? { erro } : {}), ...extra })
   }
 
   if (numero.length < 8) return log('sem_numero_no_webhook')
