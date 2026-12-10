@@ -9,6 +9,7 @@ import Dashboard from './views/Dashboard'
 import HistoryView from './views/HistoryView'
 import NumbersView from './views/NumbersView'
 import QuedasView from './views/QuedasView'
+import QuedasPausasView from './views/QuedasPausasView'
 import WarmingView from './views/WarmingView'
 import StrongView from './views/StrongView'
 import QuebraGalhoView from './views/QuebraGalhoView'
@@ -25,12 +26,14 @@ import AgendaView from './views/AgendaView'
 import PostitsView from './views/PostitsView'
 import RotinasView from './views/RotinasView'
 import TestesConexaoView from './views/TestesConexaoView'
+import FrotaView from './views/FrotaView'
 import { TestesProvider } from './lib/testes'
 import { FinanceProvider, useFinance } from './lib/finance'
 import { usePref } from './lib/prefs'
 import VisaoGeral from './views/finance/VisaoGeral'
 import Lancamentos from './views/finance/Lancamentos'
 import Faturamento from './views/finance/Faturamento'
+import Roi from './views/finance/Roi'
 import Banco from './views/finance/Banco'
 import Metas from './views/finance/Metas'
 import Lucro from './views/finance/Lucro'
@@ -219,9 +222,11 @@ const NAV = [
   { key: 'lancamentos', label: 'Entradas e Saídas', title: 'Entradas e Saídas', icon: '⇅', area: 'ugw', fin: true },
   { key: 'metas', label: 'Metas', title: 'Metas do Mês', icon: '◉', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'lucro', label: 'Lucro', title: 'Distribuição de Lucro', icon: '÷', area: 'ugw', fin: true, grupo: 'faturamento' },
+  { key: 'roi', label: 'ROI', title: 'ROI por Campanha e Chip', icon: '%', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'caixa', label: 'Caixa', title: 'Caixa', icon: '▣', area: 'ugw', fin: true },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
+  { key: 'frota', label: 'Frota de Aparelhos', title: 'Frota de Aparelhos', icon: '▯' },
   { key: 'chips', label: 'Chips', icon: '▤', prim: true },
   { key: 'descansando', label: 'Descansando', title: 'Chips Descansando', icon: '☾' },
   { key: 'descanso', label: 'Descanso', title: 'Chips em Descanso', icon: '◐', grupo: 'leona' },
@@ -231,6 +236,7 @@ const NAV = [
   { key: 'erros', label: 'Erros', title: 'Erros do Leona', icon: '⚠', area: 'flu', prim: true },
   { key: 'emails', label: 'E-mails', title: 'E-mails', icon: '✉', emails: true, prim: true },
   { key: 'quedas', label: 'Caídos', title: 'Caídos da Leona', icon: '↯', grupo: 'leona' },
+  { key: 'pausas', label: 'Quedas e Pausas', title: 'Quedas e Pausas', icon: '⏸', grupo: 'leona' },
   { key: 'vistos', label: 'Vistos Hoje', title: 'Chips Vistos Hoje', icon: '✓', grupo: 'historico' },
   { key: 'historico', label: 'Histórico', icon: '↺' },
   { key: 'rotinas', label: 'Rotinas', title: 'Saúde das Rotinas', icon: '♥', area: 'todas' },
@@ -240,11 +246,11 @@ const NAV = [
 // telas que viraram abas de cima dentro de outra (o menu mostra só a primeira)
 // [rota, nome, bolinha de identificação]
 const ABAS = {
-  leona: [['chips/ativo', 'Leona', 'bg-purple-500'], ['descanso', 'Descanso', 'bg-indigo-400'], ['quedas', 'Caídos', 'bg-red-500']],
+  leona: [['chips/ativo', 'Leona', 'bg-purple-500'], ['descanso', 'Descanso', 'bg-indigo-400'], ['quedas', 'Caídos', 'bg-red-500'], ['pausas', 'Quedas e Pausas', 'bg-orange-500']],
   aquecimento: [['aquecimento', 'Aquecendo', 'bg-green-500'], ['quebra', 'Quebra Galho', 'bg-teal-400'], ['fortes', 'Chips Fortes', 'bg-blue-500']],
   historico: [['historico', 'Todos os Eventos'], ['vistos', 'Vistos Hoje']],
   notas: [['notas', 'Minhas Anotações'], ['testes', 'Testes de Conexão']],
-  faturamento: [['faturamento', 'Diário'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
+  faturamento: [['faturamento', 'Diário'], ['roi', 'ROI por Campanha e Chip'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
 }
 const grupoDe = (view) => NAV.find((n) => n.key === view)?.grupo ?? view
 
@@ -326,6 +332,7 @@ function Shell() {
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
         <SideItem active={route.view === 'numeros'} onClick={() => nav('numeros')} icon="▤" label="Todos os Números" />
+        <SideItem active={route.view === 'frota'} onClick={() => nav('frota')} icon="▯" label="Frota de Aparelhos" />
         <div className="text-[10px] uppercase tracking-wider text-slate-500 px-3 mt-3 mb-1">Plataformas</div>
         {/* Leona (com Descanso e Caídos nas abas de cima), ChipFlow (Aquecendo, Quebra Galho, Chips Fortes) e Status */}
         <SideItem active={grupo === 'leona'} onClick={() => goStatus('ativo')}
@@ -409,6 +416,7 @@ function Shell() {
         {route.view === 'notas' && <PostitsView />}
         {route.view === 'testes' && <TestesConexaoView />}
         {route.view === 'faturamento' && <Faturamento />}
+        {route.view === 'roi' && <Roi />}
         {route.view === 'banco' && <Banco />}
         {route.view === 'lancamentos' && <Lancamentos />}
         {route.view === 'metas' && <Metas />}
@@ -416,12 +424,14 @@ function Shell() {
         {route.view === 'caixa' && <Caixa />}
         {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
         {route.view === 'numeros' && <NumbersView />}
+        {route.view === 'frota' && <FrotaView />}
         {route.view === 'descansando' && <DescansandoView />}
         {route.view === 'chips' && <ChipsView status={route.status} setStatus={goStatus} />}
         {route.view === 'emails' && <EmailsView />}
         {route.view === 'erros' && <LeonaErrosView />}
         {route.view === 'vistos' && <VistosView />}
         {route.view === 'quedas' && <QuedasView />}
+        {route.view === 'pausas' && <QuedasPausasView />}
         {route.view === 'aquecimento' && <WarmingView />}
         {route.view === 'quebra' && <QuebraGalhoView />}
         {route.view === 'descanso' && <DescansoView />}

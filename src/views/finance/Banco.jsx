@@ -1,10 +1,11 @@
 // Conta Simples (banco principal): todo movimento que entrou e saiu da conta, puxado toda noite.
 // Cada movimento tem uma natureza (saque da XPAG, custo, distribuição de lucro…). O que ainda não tem fica em "A Classificar".
 import { useMemo, useState } from 'react'
-import { Button, Card, Empty, Field, Modal, Select } from '../../components/ui'
+import { Button, Card, Empty, Field, Modal, SectionTitle, Select } from '../../components/ui'
 import { addMonths, chaveDe, fmtMonth, monthOf, NATUREZAS, regraDe, sentidoDe, thisMonth, useFinance } from '../../lib/finance'
 import { cx } from '../../lib/utils'
 import { fmtDia, Loading, money, MonthPicker, NoAccess, PreviewBanner } from './common'
+import PixKiwify from './PixKiwify'
 
 export default function Banco() {
   const { allowed, fin, mes, local } = useFinance()
@@ -31,6 +32,9 @@ export default function Banco() {
       )}
       <MonthPicker />
 
+      <PixKiwify />
+
+      <SectionTitle>Conta Simples</SectionTitle>
       <div className="grid gap-2 grid-cols-3">
         <Card className="p-3"><div className="text-xs text-slate-400">Entrou na Conta</div><div className="text-lg sm:text-xl font-bold tabular-nums text-emerald-300">{money(ent)}</div></Card>
         <Card className="p-3"><div className="text-xs text-slate-400">Saiu da Conta</div><div className="text-lg sm:text-xl font-bold tabular-nums text-red-300">{money(sai)}</div></Card>
