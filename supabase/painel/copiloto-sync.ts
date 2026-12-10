@@ -88,19 +88,16 @@ async function graphAll(path: string, params: Record<string, unknown>, token: st
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
 /** orçamento do Graph vem em centavos da moeda da conta */
 const orc = (v: unknown) => { const n = num(v); return n > 0 ? r2(n / 100) : null }
-/** contas "principais": CONTA DÓLAR 2 a 7 e as da BM do México (Isaias) — iguais às do Copiloto */
-const principal = (nome: string, business: string) => /^CONTA D[ÓO]LAR [2-7]$/i.test(nome.trim()) || /isaias/i.test(business)
-
 async function lerContas(token: string) {
-  const lista = await graphAll('/me/adaccounts', { fields: 'account_id,name,currency,account_status,business{name}', limit: 200 }, token)
+  const lista = await graphAll('/me/adaccounts', { fields: 'account_id,name,currency,account_status', limit: 200 }, token)
   const { data: atuais } = await admin.from('cop_contas').select('id, usar')
   const jaTem = new Map((atuais || []).map((c: any) => [c.id, c.usar]))
   const rows = lista.map((a: any) => {
-    const id = String(a.account_id), business = a.business?.name || ''
+    const id = String(a.account_id), business = ''   // o campo business pede a permissão business_management, que o token não tem
     return {
       id, nome: a.name || id, moeda: a.currency || 'USD', status: String(a.account_status ?? ''), business,
-      // conta nova: liga sozinha se for principal e estiver ativa (1); conta conhecida: mantém a escolha da tela
-      usar: jaTem.has(id) ? jaTem.get(id) : principal(a.name || '', business) && Number(a.account_status) === 1,
+      // conta nova: liga sozinha se estiver ativa (1), como no Gasto da Meta; conta conhecida: mantém a escolha da tela (Anúncios → Regras)
+      usar: jaTem.has(id) ? jaTem.get(id) : Number(a.account_status) === 1,
       atualizado_em: new Date().toISOString(),
     }
   })
@@ -238,7 +235,12 @@ async function cambioUsd() {
   try {
     const r = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL').then((x) => x.json())
     const v = Number(r?.USDBRL?.bid)
-    return v > 0 ? { v, fonte: 'awesomeapi' } : null
+    if (v > 0) return { v, fonte: 'awesomeapi' }
+  } catch { /* tenta a outra fonte */ }
+  try {
+    const r = await fetch('https://open.er-api.com/v6/latest/USD').then((x) => x.json())
+    const v = Number(r?.rates?.BRL)
+    return v > 0 ? { v, fonte: 'open.er-api' } : null
   } catch { return null }
 }
 
@@ -252,7 +254,7 @@ Deno.serve(async (req) => {
   const { data: syncAntes } = await admin.from('cop_sync').select('detalhes').eq('id', 1).single()
   const antes = syncAntes?.detalhes || {}
   // primeira leitura (ou pedido explícito): 30 dias. Depois: 3 dias, ou desde 2 dias antes da última leitura boa
-  let dias = Math.min(60, Math.max(1, parseInt(url.searchParams.get('dias') || '0', 10) || 0))
+  let dias = Math.min(60, Math.max(0, parseInt(url.searchParams.get('dias') || '0', 10) || 0))
   if (!dias) {
     dias = 3
     if (!antes.coberturaDe) dias = 30
@@ -268,7 +270,7 @@ Deno.serve(async (req) => {
 
   try {
     const cam = await cambioUsd()
-    const fx = cam?.v || Number(cfg.fxUsdBrl) || PADRAO.fxUsdBrl
+    const fx = cam?.v || Number(antes.fx) || Number(cfg.fxUsdBrl) || PADRAO.fxUsdBrl
     if (!cam) avisos.push('Não consegui a cotação do dólar agora; usei ' + fx.toFixed(4) + '.')
     det.fx = fx; det.fxEm = new Date().toISOString()
 
