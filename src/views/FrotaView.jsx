@@ -110,6 +110,8 @@ function Resumo({ n, label, sub, tone, onClick }) {
 }
 
 const VISIVEIS = 8
+// avisos dos perfis: mais baixos que o Badge padrão
+const AVISO = '!py-0 !text-[10px] leading-4'
 
 function Aparelho({ a, perfis, filtrando, onEditar, onPerfil, act }) {
   const flows = useFlows()
@@ -146,11 +148,11 @@ function Aparelho({ a, perfis, filtrando, onEditar, onPerfil, act }) {
         {ordenados.map((p) => (
           <div key={p.id} className={cx('flex items-center gap-2 px-2.5 py-1.5 text-sm', perfis.length > 6 && 'bg-[#0d0d0d]')}>
             <button onClick={() => onPerfil(p)} className="min-w-0 flex-1 text-left group">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 mb-1">
                 <b className="group-hover:underline">{p.nome}</b>
                 {p.app === 'comum' && <span className="text-[10px] text-slate-500">comum</span>}
-                {p.leonaAtivo && <Badge tone="red">⛔ Não Abrir: Na Leona</Badge>}
-                {p.alerta && <Badge tone={p.alerta.tone}>{p.alerta.label}</Badge>}
+                {p.leonaAtivo && <Badge tone="red" className={AVISO}>⛔ Não Abrir: Na Leona</Badge>}
+                {p.alerta && <Badge tone={p.alerta.tone} className={AVISO}>{p.alerta.label}</Badge>}
               </div>
               <div className="text-xs text-slate-500 truncate">
                 {p.chip ? <>{chipNome(p.chip)} · <span className="font-mono">{fmtPhone(p.chip.number)}</span></> : p.registrado ? 'Registrado, sem chip ligado na Central' : 'Sem chip'}
