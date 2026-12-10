@@ -23,7 +23,7 @@ export default function FrotaView() {
 
   const b = busca.trim().toLowerCase()
   const bate = (p) => !b || [p.nome, p.chip?.nickname, p.chip?.number, p.aparelho.modelo, p.aparelho.codigo].some((v) => (v ?? '').toLowerCase().includes(b))
-  const perfilVisivel = (p) => bate(p) && (filtro === 'todos' || (filtro === 'reconectar' && p.alerta?.nivel >= 1 && p.alerta.tone !== 'slate') || (filtro === 'semchip' && !p.chip) || (filtro === 'semdata' && p.alerta?.tone === 'slate'))
+  const perfilVisivel = (p) => bate(p) && (filtro === 'todos' || (filtro === 'reconectar' && p.alerta?.nivel >= 1) || (filtro === 'semchip' && !p.chip) || (filtro === 'leona' && p.leonaAtivo))
   const aparelhos = frota.aparelhos
     .map((a) => ({ ...a, visiveis: a.perfis.filter((p) => perfilVisivel({ ...p, aparelho: a })) }))
     .filter((a) => a.visiveis.length || (filtro === 'todos' && (!b || [a.modelo, a.codigo].some((v) => v.toLowerCase().includes(b)))))
@@ -46,7 +46,7 @@ export default function FrotaView() {
         <Resumo n={frota.aparelhos.length} label="Aparelhos" sub={`${frota.aparelhos.filter((a) => a.situacao !== 'ok').length} com aviso`} />
         <Resumo n={frota.perfis.length} label="Perfis de WhatsApp" sub={`${comChip} com chip · ${frota.perfis.length - comChip} sem chip`} />
         <Resumo n={frota.reconectar.length} label="Precisam Reconectar" sub={urgentes ? `${urgentes} já agora` : 'nenhum urgente'} tone={urgentes ? 'red' : frota.reconectar.length ? 'amber' : null} onClick={() => setFiltro('reconectar')} />
-        <Resumo n={frota.semData.length} label="Sem Data de Acesso" sub="anote quando abriu" tone={frota.semData.length ? 'slate' : null} onClick={() => setFiltro('semdata')} />
+        <Resumo n={frota.naLeona.length} label="Na Leona: Não Abrir" sub="WhatsApp conectado na Leona" tone={frota.naLeona.length ? 'red' : null} onClick={() => setFiltro('leona')} />
       </div>
 
       {/* quem precisa reconectar */}
@@ -54,7 +54,7 @@ export default function FrotaView() {
         <Card className="p-3 ring-red-500/30">
           <div className="flex items-center justify-between gap-2 mb-2">
             <h3 className="text-sm font-semibold text-red-200">⚠ Precisa Reconectar</h3>
-            <span className="text-[11px] text-slate-500">O WhatsApp desconecta a Leona depois de {DIAS_LIMITE} dias sem abrir o perfil no celular. Aviso a partir de {DIAS_AVISO} dias.</span>
+            <span className="text-[11px] text-slate-500">Chip caído na Central, ou perfil fora da Leona sem uso há {DIAS_AVISO}+ dias (com {DIAS_LIMITE} o WhatsApp desconecta).</span>
           </div>
           <div className="divide-y divide-white/5">
             {frota.reconectar.map((p) => (
@@ -63,7 +63,7 @@ export default function FrotaView() {
                 <b>{p.aparelho.modelo}</b><span className="text-slate-400">· {p.nome}</span>
                 {p.chip && <span className="text-slate-300">· {chipNome(p.chip)} <span className="font-mono text-xs text-slate-500">{fmtPhone(p.chip.number)}</span></span>}
                 <span className="text-xs text-slate-500 flex-1 min-w-[12rem]">{p.alerta.dica}</span>
-                <Button size="sm" onClick={() => act.abriAgora(p)}>Abri Agora</Button>
+                {!p.leonaAtivo && p.chip?.status !== 'desconectado' && <Button size="sm" onClick={() => act.abriAgora(p)}>Usei Agora</Button>}
               </div>
             ))}
           </div>
@@ -72,7 +72,7 @@ export default function FrotaView() {
 
       {/* filtros */}
       <div className="flex flex-wrap items-center gap-2">
-        {[['todos', 'Todos'], ['reconectar', 'Precisa Reconectar'], ['semchip', 'Sem Chip'], ['semdata', 'Sem Data de Acesso']].map(([k, l]) => (
+        {[['todos', 'Todos'], ['reconectar', 'Precisa Reconectar'], ['leona', 'Na Leona: Não Abrir'], ['semchip', 'Sem Chip']].map(([k, l]) => (
           <button key={k} onClick={() => setFiltro(k)}
             className={cx('rounded-full px-3 py-1.5 text-sm ring-1', filtro === k ? 'bg-white text-black ring-white font-semibold' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>{l}</button>
         ))}
@@ -149,7 +149,7 @@ function Aparelho({ a, perfis, filtrando, onEditar, onPerfil, act }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 <b className="group-hover:underline">{p.nome}</b>
                 {p.app === 'comum' && <span className="text-[10px] text-slate-500">comum</span>}
-                {p.leona && <Badge tone="violet">Leona</Badge>}
+                {p.leonaAtivo && <Badge tone="red">⛔ Não Abrir: Na Leona</Badge>}
                 {p.alerta && <Badge tone={p.alerta.tone}>{p.alerta.label}</Badge>}
               </div>
               <div className="text-xs text-slate-500 truncate">
@@ -157,7 +157,7 @@ function Aparelho({ a, perfis, filtrando, onEditar, onPerfil, act }) {
               </div>
             </button>
             {p.chip && <button onClick={() => flows.openDetail(p.chip)} title="Abrir a ficha do chip"><StatusPill status={p.chip.status} /></button>}
-            {(p.leona || p.chip) && <Button size="sm" className="!min-h-[28px] !px-2" title="Anotar que o WhatsApp deste perfil foi aberto agora" onClick={() => act.abriAgora(p)}>Abri</Button>}
+            {p.chip && !p.leonaAtivo && <Button size="sm" className="!min-h-[28px] !px-2" title="Anotar que o WhatsApp deste perfil foi usado agora" onClick={() => act.abriAgora(p)}>Usei</Button>}
           </div>
         ))}
         {perfis.length === 0 && <div className="px-2.5 py-2 text-xs text-slate-500">Nenhum perfil cadastrado.</div>}
@@ -279,9 +279,9 @@ function PerfilModal({ pf, frota, onClose, act }) {
         </Field>
         <div className="col-span-2 grid sm:grid-cols-2 gap-x-6">
           <Toggle checked={!!f.registrado} onChange={set('registrado')} label="WhatsApp Registrado" />
-          <Toggle checked={!!f.leona} onChange={set('leona')} label="Ligado à Leona" />
+          <Toggle checked={!!f.leona} onChange={set('leona')} label="Ligado à Leona (Não Abrir)" />
         </div>
-        <Field label="Último Acesso no Celular" className="col-span-2" hint={`Última vez que o WhatsApp deste perfil foi aberto no celular. Com ${DIAS_LIMITE} dias sem abrir, a Leona desconecta.`}>
+        <Field label="Último Uso no Celular" className="col-span-2" hint={`Última vez que o WhatsApp deste perfil foi usado (a rotina do Mac lê isso sem abrir o app). Perfis na Leona nunca devem ser abertos.`}>
           <div className="flex gap-2">
             <Input type="datetime-local" value={acesso} onChange={(e) => setF((x) => ({ ...x, ultimo_acesso: e.target.value ? new Date(e.target.value).toISOString() : null }))} />
             <Button onClick={() => setF((x) => ({ ...x, ultimo_acesso: new Date().toISOString() }))}>Agora</Button>
