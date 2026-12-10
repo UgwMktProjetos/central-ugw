@@ -106,7 +106,7 @@ export default function CopilotoRegras() {
         </Card>
         <Card className="p-4">
           <SectionTitle>Contas de Anúncio Lidas</SectionTitle>
-          <p className="text-[11px] text-slate-500 mb-2">Só as contas ligadas entram na leitura a cada 15 minutos. Conta nova aparece aqui sozinha.</p>
+          <p className="text-[11px] text-slate-500 mb-2">Só as contas ligadas entram quando você clica em Atualizar Agora. Conta nova aparece aqui sozinha.</p>
           {contas.length === 0 ? <p className="text-sm text-slate-500">Nenhuma conta lida ainda.</p> : contas.map((c) => (
             <div key={c.id} className="border-b border-white/5 last:border-0">
               <Toggle checked={!!c.usar} onChange={(v) => usarConta(c.id, v)} label={<span>{c.nome} <span className="text-[11px] text-slate-500">{c.moeda}{c.status && String(c.status) !== '1' ? ' · desativada na Meta' : ''}</span></span>} />

@@ -7,7 +7,8 @@
 //      (a CONTA DÓLAR 6, doce de leite) entram com o valor real, somadas às da Leona principal.
 //
 // Quem chama:
-//   - o cron (header x-cron-secret), a cada 15 min relendo 3 dias, e uma vez por dia com ?dias=30;
+//   - NÃO há agendamento: a leitura só roda quando alguém clica em "Atualizar Agora" (pedido do dono, 10/12/2026);
+//   - pelo SQL, com o header x-cron-secret (public.call_function), para testar ou recarregar ?dias=30;
 //   - o botão "Atualizar Agora" da Central, com o login de quem tem acesso ao financeiro.
 //
 // Segredos (Edge Functions → Secrets): usa os MESMOS que o meta-gasto, o leona-vendas e o robô de quedas já usam.

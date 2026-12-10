@@ -149,7 +149,7 @@ export function Topo({ periodo: comPeriodo = true }) {
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {!previa && (min == null
           ? <Badge tone="amber">Ainda Não Leu Nenhuma Vez</Badge>
-          : <Badge tone={min > 45 ? 'amber' : 'green'} title={sync.em}>Atualizado {fmtAgo(sync.em)}</Badge>)}
+          : <Badge tone={min > 45 ? 'slate' : 'green'} title={'Os dados só mudam quando alguém clica em Atualizar Agora. Última leitura: ' + sync.em}>Atualizado {fmtAgo(sync.em)}</Badge>)}
         {model && <Badge tone="slate" title="Cotação usada para converter o gasto em dólar">Dólar: R$ {nf(model.ctx.fx, 4)}</Badge>}
         <div className="flex-1" />
         {comPeriodo && (
