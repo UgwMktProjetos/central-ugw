@@ -18,11 +18,10 @@ insert into public.rotinas (chave, nome, descricao, onde, maquina, a_cada_min, h
   ('rotinas-vigia',       'Vigia das Rotinas',               'Avisa no Telegram quando uma rotina dá erro ou atrasa.',                   'Supabase', 'Supabase', 5,    null,             15),
   ('meta-gasto',          'Gasto da Meta',                   'Busca o gasto de todas as Contas Dólar e grava para o Faturamento.',      'Supabase', 'Supabase', 30,   null,             30),
   ('leona-vendas',        'Vendas da Leona',                 'Puxa as vendas das duas Leonas para o ROI por Campanha e Chip.',          'Supabase', 'Supabase', 30,   null,             30),
-  ('kiwify-pix',          'Pix da Kiwify',                   'Busca os Pix novos da Kiwify e avisa de Pix alto.',                        'Supabase', 'Supabase', 5,    null,             15),
   ('queda-pausa-meta',    'Robô de Quedas',                  'Pausa as campanhas do número que caiu (19h às 9h). Só avisa se der erro.', 'Supabase', 'Supabase', null, null,             15),
   -- no PC principal (precisam do trecho de registro no fim de cada rotina)
   ('pc-vinicius-ligado',  'PC-Vinicius Ligado',              'Sinal de vida do PC principal (Agendador de Tarefas do Windows).',        'PC',       'PC-Vinicius', 15, null,           20),
-  ('servidor-copiloto',   'Servidor Local do Copiloto',      'Push no iPhone e vigia de Pix alto na Kiwify (porta 8787).',               'PC',       'PC-Vinicius', 15, null,           20),
+  ('servidor-copiloto',   'Servidor Local do Copiloto',      'Push no iPhone (porta 8787).',               'PC',       'PC-Vinicius', 15, null,           20),
   ('cambio-do-dia',       'Câmbio do Dia',                   'Rotina do Claude que pega o câmbio do dia.',                               'PC',       'PC-Vinicius', null, array['07:40'], 30),
   ('aumento-30',          'Aumento de 30% nas Campanhas',    'Rotina do Claude: +30% nas campanhas marcadas "Pode aumentar".',          'PC',       'PC-Vinicius', null, array['08:00'], 30),
   ('tirar-teste-do-nome', 'Tirar TESTE do Nome',             'Rotina do Claude que tira "TESTE" do nome das campanhas.',                 'PC',       'PC-Vinicius', null, array['10:30'], 30)
