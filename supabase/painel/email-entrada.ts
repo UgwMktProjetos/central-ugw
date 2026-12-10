@@ -19,6 +19,7 @@ function plataformaDe(de = '', assunto = '') {
 
 // mesma regra do app (src/lib/emails.jsx)
 function acharCodigo(assunto = '', texto = '') {
+  texto = String(texto ?? '').replace(/https?:\/\/\S+/g, ' ') // número dentro de link não é código
   const tudo = `${assunto}\n${texto}`
   const limpa = (c: string) => c.replace(/[\s-]/g, '')
   let m = tudo.match(/\bFB-(\d{5,8})\b/)

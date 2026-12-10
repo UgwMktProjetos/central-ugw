@@ -9,6 +9,8 @@ import { useStore } from '../lib/store'
 import { byChipNumber, cx, digits, fmtAgo, fmtDateTime, fmtPhone } from '../lib/utils'
 
 const TODAS = '__todas', SOLTOS = '__soltos'
+// e-mail de confirmação de encaminhamento do Gmail: não traz código, só um link
+const linkConfirmarGmail = (m) => (m.de === 'forwarding-noreply@google.com' && (m.texto ?? '').match(/https:\/\/mail-settings\.google\.com\/mail\/vf-\S+/)?.[0]) || null
 
 function useCopiar() {
   const { toast } = useStore()
@@ -256,6 +258,13 @@ function Mensagem({ m, chip, mostrarPara, aberta, onToggle, copiar, onIrCaixa })
             De <span className="text-slate-300">{m.de_nome} &lt;{m.de}&gt;</span> · para{' '}
             <button className="font-mono text-slate-300 underline decoration-dotted" onClick={onIrCaixa}>{m.para}</button> · {fmtDateTime(m.recebido_em)}
           </div>
+          {linkConfirmarGmail(m) && (
+            <a href={linkConfirmarGmail(m)} target="_blank" rel="noreferrer"
+              className="block rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/40 hover:bg-emerald-500/25 px-3 py-2.5 text-sm text-emerald-100">
+              ✅ <b>Confirmar o encaminhamento deste Gmail</b>
+              <span className="block text-xs text-emerald-300/80 mt-0.5">Este e-mail não tem código: é só clicar aqui e confirmar na página do Google.</span>
+            </a>
+          )}
           {m.texto
             ? <div className="text-sm text-slate-200 whitespace-pre-wrap break-words rounded-xl bg-black/30 p-3 max-h-96 overflow-y-auto">{m.texto}</div>
             : m.html

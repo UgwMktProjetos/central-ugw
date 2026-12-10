@@ -24,6 +24,7 @@ export function plataformaDe(de = '', assunto = '') {
 
 /** acha o código de confirmação no assunto / texto (Meta manda "FB-12345", WhatsApp "123-456", outros 4 a 8 dígitos) */
 export function acharCodigo(assunto = '', texto = '') {
+  texto = String(texto ?? '').replace(/https?:\/\/\S+/g, ' ') // número dentro de link não é código
   const tudo = `${assunto}\n${texto}`
   const limpa = (c) => c.replace(/[\s-]/g, '')
   let m = tudo.match(/\bFB-(\d{5,8})\b/)
