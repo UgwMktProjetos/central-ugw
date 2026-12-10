@@ -9,6 +9,7 @@ import { useStore } from '../lib/store'
 import { byChipNumber, cx, digits, fmtAgo, fmtDateTime, fmtPhone } from '../lib/utils'
 
 const TODAS = '__todas', SOLTOS = '__soltos'
+// e-mail de confirmação de encaminhamento do Gmail: não traz código, só um link
 
 function useCopiar() {
   const { toast } = useStore()
@@ -264,11 +265,19 @@ function Mensagem({ m, chip, mostrarPara, aberta, onToggle, copiar, onIrCaixa })
             <button className="font-mono text-slate-300 underline decoration-dotted" onClick={onIrCaixa}>{m.para}</button> · {fmtDateTime(m.recebido_em)}
           </div>
           {m.link && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/30 p-2">
+            <div className="space-y-1.5">
               <a href={m.link} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 px-3 py-1.5 text-sm font-semibold text-emerald-100">Abrir o Link de Confirmação ↗</a>
-              <Button size="sm" variant="ghost" onClick={() => copiar(m.link, 'Link copiado')}>⧉ Copiar Link</Button>
-              <span className="text-[11px] text-slate-400 break-all w-full">{m.link}</span>
+                className="block rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/40 hover:bg-emerald-500/25 px-3 py-2.5 text-sm text-emerald-100">
+                {/google\.com\/mail\//.test(m.link)
+                  ? <>✅ <b>Confirmar o encaminhamento deste Gmail</b>
+                    <span className="block text-xs text-emerald-300/80 mt-0.5">Este e-mail não tem código: é só clicar aqui e confirmar na página do Google.</span></>
+                  : <>✅ <b>Abrir o Link de Confirmação</b>
+                    <span className="block text-xs text-emerald-300/80 mt-0.5">Abre numa aba nova.</span></>}
+              </a>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Button size="sm" variant="ghost" onClick={() => copiar(m.link, 'Link copiado')}>⧉ Copiar Link</Button>
+                <span className="text-[11px] text-slate-500 truncate">{m.link}</span>
+              </div>
             </div>
           )}
           {m.texto

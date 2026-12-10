@@ -1,10 +1,9 @@
 // Agenda da UGW: quadro de post-its compartilhado (como um quadro de planejamento de verdade).
 // Semanal = 7 colunas; Mensal = calendário gigante. Cada post-it é uma tarefa, uma nota ou algo que foi feito;
 // a cor diz a etiqueta (legenda no topo). Clique para abrir; arraste para outro dia.
-import { useMemo, useState } from 'react'
-import Legenda from '../components/Legenda'
+import { createContext, useContext, useMemo, useState } from 'react'
 import { Button, Select } from '../components/ui'
-import { corItem, diaDe, TAGS, useAgenda } from '../lib/agenda'
+import { camposResp, COR_TODOS, CORES_PESSOA, corItem, diaDe, fundoItem, mapaCores, nomesResp, porOrdem, respsDe, TAGS, tarefaDe, useAgenda } from '../lib/agenda'
 import { useStore } from '../lib/store'
 import { addDaysISO, cx, todayISO } from '../lib/utils'
 import { capricha, giroDe, MAO } from './PostitsView'
@@ -20,13 +19,14 @@ const dataCurta = (iso) => fmt(iso, { day: '2-digit', month: '2-digit' })
 const hora = (v) => (v ? new Date(v).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '')
 const inicioSemana = (iso) => { const d = new Date(iso + 'T12:00:00'); return addDaysISO(iso, -((d.getDay() + 6) % 7)) }
 const addMes = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('en-CA') }
-const ordemTipo = { tarefa: 0, nota: 1, feito: 2, review: 3 }
 const DIA_SEMANA = (iso) => cap(fmt(iso, { weekday: 'long', day: '2-digit', month: '2-digit' }))
 /** fundo de folha de caderno do review */
 const CADERNO = { backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 21px, rgba(56,189,248,.28) 21px 22px)' }
+/** cor de cada pessoa ({ user_id: { key, nome, hex } }) e como reordenar, para os post-its lá embaixo */
+const AgendaCtx = createContext({ cores: {}, onSoltar: null })
 
 export default function AgendaView() {
-  const { data, derived } = useStore()
+  const { data, derived, actions } = useStore()
   const { itens, atrasadas, act, local } = useAgenda()
   const membros = data.members ?? []
   const me = derived.me
@@ -38,15 +38,18 @@ export default function AgendaView() {
   const [verAtrasadas, setVerAtrasadas] = useState(false)
   const [aberto, setAberto] = useState(null) // { id } de um item, { novo: true, dia } ou { review: true, dia, id? }
 
-  const daPessoa = (i) => !pessoa || (i.tipo === 'tarefa' ? (i.responsavel === pessoa || !i.responsavel) : i.autor === pessoa)
+  const daPessoa = (i) => !pessoa || (i.tipo === 'tarefa' ? tarefaDe(i, pessoa) : i.autor === pessoa)
   const visiveis = useMemo(() => (itens ?? []).filter((i) => daPessoa(i) && (!tag || (i.tipo !== 'review' && corItem(i).key === tag))), [itens, pessoa, tag]) // eslint-disable-line react-hooks/exhaustive-deps
   const porDia = useMemo(() => {
     const m = new Map()
     for (const i of visiveis) { if (!m.has(i.dia)) m.set(i.dia, []); m.get(i.dia).push(i) }
-    for (const l of m.values()) l.sort((a, b) => ordemTipo[a.tipo] - ordemTipo[b.tipo] || Number(a.feito) - Number(b.feito) || a.created_at.localeCompare(b.created_at))
+    for (const l of m.values()) l.sort(porOrdem)
     return m
   }, [visiveis])
-  const contaTag = useMemo(() => { const c = {}; for (const i of itens ?? []) if (i.tipo !== 'review') { const k = corItem(i).key; c[k] = (c[k] ?? 0) + 1 } return c }, [itens])
+  const escolhidas = data.settings?.cores_pessoas
+  const cores = useMemo(() => mapaCores(membros, escolhidas), [membros, escolhidas])
+  // cada pessoa escolhe só a própria cor (fica salva para todo o time)
+  const trocarCor = (key) => me?.user_id && actions.updateSettings({ cores_pessoas: { ...(escolhidas ?? {}), [me.user_id]: key } })
 
   // período visível
   const de = modo === 'semana' ? inicioSemana(ref) : ref.slice(0, 8) + '01'
@@ -61,7 +64,31 @@ export default function AgendaView() {
   if (!itens) return <div className="text-center text-sm text-slate-500 py-12">Carregando a agenda…</div>
 
   const mover = (dir) => setRef((r) => (modo === 'semana' ? addDaysISO(r, 7 * dir) : addMes(r, dir)))
-  const moverItem = (id, dia) => { const i = itens.find((x) => x.id === id); if (i && i.dia !== dia) act.atualizar(i, { dia }) }
+  // ordem dos post-its no dia (ordem manual; sem ela, a automática de chaveOrdem)
+  const listaDia = (dia, semId) => itens.filter((x) => x.dia === dia && x.tipo !== 'review' && x.id !== semId).sort(porOrdem)
+  // soltou no espaço vazio do dia: vai para o fim
+  const moverItem = (id, dia) => {
+    const i = itens.find((x) => x.id === id); if (!i) return
+    const l = listaDia(dia, id)
+    if (i.dia === dia && l.length && porOrdem(i, l[l.length - 1]) > 0) return // já é o último
+    act.ordenar(dia, [...l, i])
+  }
+  // soltou em cima de outro post-it: entra antes dele (no dia dele)
+  const soltarAntes = (id, alvo) => {
+    const i = itens.find((x) => x.id === id); if (!i || id === alvo.id) return
+    const l = listaDia(alvo.dia, id)
+    l.splice(l.findIndex((x) => x.id === alvo.id), 0, i)
+    act.ordenar(alvo.dia, l)
+  }
+  // ↑ / ↓ no post-it aberto (funciona no celular, onde não dá para arrastar)
+  const subirDescer = (i, dir) => {
+    const l = listaDia(i.dia)
+    const k = l.findIndex((x) => x.id === i.id); const j = k + dir
+    if (k < 0 || j < 0 || j >= l.length) return
+    ;[l[k], l[j]] = [l[j], l[k]]
+    act.ordenar(i.dia, l)
+  }
+  const posicao = (i) => { const l = listaDia(i.dia); return { k: l.findIndex((x) => x.id === i.id), n: l.length } }
   const itemAberto = aberto?.id ? itens.find((i) => i.id === aberto.id) : null
   const tituloPeriodo = modo === 'semana'
     ? `${fmt(de, { day: 'numeric', month: 'short' }).replace('.', '')} a ${fmt(ate, { day: 'numeric', month: 'short' }).replace('.', '')}`
@@ -71,6 +98,7 @@ export default function AgendaView() {
   const props = { porDia, hoje, me, onAbrir: abrir, onReview: abrirReview, onCriar: (dia) => setAberto({ novo: true, dia }), onMover: moverItem, onMarcar: (i) => act.marcar(i, !i.feito) }
 
   return (
+    <AgendaCtx.Provider value={{ cores, onSoltar: soltarAntes }}>
     <div className="space-y-4">
       {local && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-amber-200">
@@ -79,7 +107,7 @@ export default function AgendaView() {
         </div>
       )}
 
-      <Legenda itens={TAGS} ativo={tag} onAtivo={setTag} conta={contaTag} />
+      <CoresDoTime membros={membros} cores={cores} me={me} pessoa={pessoa} onPessoa={setPessoa} onCor={trocarCor} escolheu={!!escolhidas?.[me?.user_id]} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-xl bg-white/5 ring-1 ring-white/10 p-0.5 text-sm">
@@ -95,6 +123,10 @@ export default function AgendaView() {
         <div className="w-full sm:w-48">
           <Select value={pessoa} onChange={(e) => setPessoa(e.target.value)}
             options={[{ value: '', label: '👥 Todo o Time' }, ...membros.map((m) => ({ value: m.user_id, label: '👤 ' + m.name + (m.user_id === me?.user_id ? ' (você)' : '') }))]} />
+        </div>
+        <div className="w-full sm:w-52">
+          <Select value={tag} onChange={(e) => setTag(e.target.value)}
+            options={[{ value: '', label: '🏷️ Todas as etiquetas' }, ...TAGS.map((t) => ({ value: t.key, label: `${t.icon} ${t.label}` }))]} />
         </div>
         {atrasadasVis.length > 0 && (
           <button onClick={() => setVerAtrasadas((v) => !v)}
@@ -118,13 +150,69 @@ export default function AgendaView() {
 
       {aberto && (aberto.novo || itemAberto) && (
         <ItemAberto key={aberto.id ?? 'novo'} item={itemAberto} dia={aberto.dia} membros={membros} me={me} act={act}
-          tagPadrao={tag} onFechar={() => setAberto(null)} />
+          tagPadrao={tag} onFechar={() => setAberto(null)} onOrdem={subirDescer} posicao={itemAberto ? posicao(itemAberto) : null} />
       )}
       {aberto?.review && (
         <ReviewAberto key={'review-' + aberto.dia} dia={aberto.dia} me={me} act={act} membros={membros}
           revs={itens.filter((i) => i.tipo === 'review' && i.dia === aberto.dia)}
-          pendentes={itens.filter((i) => i.tipo === 'tarefa' && !i.feito && i.dia === aberto.dia && (!i.responsavel || i.responsavel === me?.user_id))}
+          pendentes={itens.filter((i) => i.tipo === 'tarefa' && !i.feito && i.dia === aberto.dia && tarefaDe(i, me?.user_id))}
           onFechar={() => setAberto(null)} />
+      )}
+    </div>
+    </AgendaCtx.Provider>
+  )
+}
+
+/** cor de cada pessoa. Clicar em outra pessoa filtra a agenda; clicar em você abre a escolha da sua cor.
+ *  Quem ainda não escolheu a cor vê o painel aberto; depois de escolher, ele some. */
+function CoresDoTime({ membros, cores, me, pessoa, onPessoa, onCor, escolheu }) {
+  const [editar, setEditar] = useState(null) // null = automático (aberto só para quem ainda não escolheu)
+  const aberto = editar ?? (!!me?.user_id && !escolheu)
+  const minha = cores[me?.user_id]
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {membros.map((m) => {
+          const eu = m.user_id === me?.user_id
+          return (
+            <button key={m.user_id} onClick={() => (eu ? setEditar(!aberto) : onPessoa(pessoa === m.user_id ? '' : m.user_id))}
+              title={eu ? 'Clique para trocar a sua cor' : `Ver só os post-its de ${m.name}`}
+              className={cx('flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ring-1 transition',
+                pessoa === m.user_id ? 'bg-white text-black ring-white font-semibold' : 'ring-white/10 text-slate-300 hover:bg-white/5', pessoa && pessoa !== m.user_id && 'opacity-50',
+                eu && aberto && 'ring-white/60')}>
+              <span className="h-3 w-3 rounded-full ring-1 ring-black/30" style={{ background: cores[m.user_id]?.hex }} />
+              {m.name}{eu ? ' (você) 🎨' : ''}
+            </button>
+          )
+        })}
+        <span className="flex items-center gap-1.5 px-1.5 text-xs text-slate-500" title="Tarefa para todo o time, sem responsável">
+          <span className="h-3 w-3 rounded-full ring-1 ring-black/30" style={{ background: COR_TODOS }} />Todos
+        </span>
+        {membros.length > 1 && (
+          <span className="flex items-center gap-1.5 px-1.5 text-xs text-slate-500" title="Tarefa de mais de uma pessoa: as cores se misturam">
+            <span className="h-3 w-3 rounded-full ring-1 ring-black/30" style={{ background: `linear-gradient(135deg, ${membros.slice(0, 3).map((m) => cores[m.user_id]?.hex).join(', ')})` }} />Várias pessoas
+          </span>
+        )}
+        {pessoa && <button onClick={() => onPessoa('')} className="px-1.5 text-xs text-slate-400 hover:text-white">✕ Limpar</button>}
+      </div>
+      {aberto && (
+        <div className="rounded-xl bg-white/[.03] ring-1 ring-white/10 p-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="text-sm font-semibold text-slate-100">🎨 {escolheu ? 'Trocar a sua cor' : 'Escolha a sua cor'}</div>
+            {escolheu && <button onClick={() => setEditar(false)} className="ml-auto text-xs text-slate-500 hover:text-white">Fechar</button>}
+          </div>
+          <div className="text-xs text-slate-400">Seus post-its ficam nessa cor para todo o time. Tarefa de várias pessoas mistura as cores delas.</div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CORES_PESSOA.map((c) => {
+              const de = membros.find((o) => o.user_id !== me?.user_id && cores[o.user_id]?.key === c.key)
+              return (
+                <button key={c.key} onClick={() => { onCor(c.key); setEditar(false) }} title={c.nome + (de ? ` (já é de ${de.name})` : '')}
+                  className={cx('h-8 w-8 rounded-full ring-2 transition hover:scale-110', escolheu && minha?.key === c.key ? 'ring-white' : 'ring-transparent', de && 'opacity-30')}
+                  style={{ background: c.hex }} />
+              )
+            })}
+          </div>
+        </div>
       )}
     </div>
   )
@@ -202,7 +290,7 @@ function Mes({ inicioMes, titulo, porDia, hoje, me, onAbrir, onCriar, onMover, o
                   className="hidden sm:grid h-6 w-6 place-items-center rounded-full text-slate-500 hover:bg-white/10 hover:text-white opacity-0 group-hover:opacity-100 transition">＋</button>
               </div>
               <button className="sm:hidden flex flex-wrap gap-0.5 w-full" onClick={() => onSemana(d)} aria-label="Abrir a semana">
-                {lista.slice(0, 6).map((i) => <span key={i.id} className={cx('h-2.5 w-2.5 rounded-[2px]', corItem(i).dot)} />)}
+                {lista.slice(0, 6).map((i) => <Bolinha key={i.id} i={i} />)}
               </button>
               <div className="hidden sm:flex flex-col gap-1">
                 {lista.slice(0, 3).map((i) => <ItemPostit key={i.id} i={i} me={me} onAbrir={onAbrir} onMarcar={onMarcar} pequeno />)}
@@ -216,17 +304,29 @@ function Mes({ inicioMes, titulo, porDia, hoje, me, onAbrir, onCriar, onMover, o
   )
 }
 
-/** um item da agenda em forma de post-it */
+/** quadradinho com a cor do post-it (da pessoa ou mistura) */
+function Bolinha({ i, className }) {
+  const { cores } = useContext(AgendaCtx)
+  return <span className={cx('h-2.5 w-2.5 shrink-0 rounded-[2px] ring-1 ring-black/20', className)} style={fundoItem(i, cores)} />
+}
+
+/** um item da agenda em forma de post-it: a cor é da pessoa (várias pessoas = cores misturadas); arraste para outro dia ou em cima de outro post-it para mudar a ordem */
 function ItemPostit({ i, me, onAbrir, onMarcar, pequeno }) {
+  const { cores, onSoltar } = useContext(AgendaCtx)
+  const [sobre, setSobre] = useState(false)
   const c = corItem(i)
-  const quem = i.tipo === 'tarefa' ? (i.responsavel_nome ?? 'Todos') : i.autor_nome
-  const dele = i.tipo === 'tarefa' && (!i.responsavel || i.responsavel === me?.user_id)
+  const quem = i.tipo === 'tarefa' ? nomesResp(i) : i.autor_nome
+  const dele = i.tipo === 'tarefa' && tarefaDe(i, me?.user_id)
   return (
     <div role="button" tabIndex={0} onClick={() => onAbrir(i)} onKeyDown={(e) => e.key === 'Enter' && onAbrir(i)}
       draggable onDragStart={(e) => { e.dataTransfer.setData('text/agenda', i.id); e.dataTransfer.effectAllowed = 'move' }}
-      title={`${c.icon} ${c.label}${i.texto ? ': ' + i.texto : ''}`} style={{ ...MAO, transform: `rotate(${giroDe(i.id)}deg)` }}
+      onDragOver={(e) => { if (onSoltar && e.dataTransfer.types.includes('text/agenda')) { e.preventDefault(); e.stopPropagation(); setSobre(true) } }}
+      onDragLeave={() => setSobre(false)}
+      onDrop={(e) => { if (!onSoltar) return; e.preventDefault(); e.stopPropagation(); setSobre(false); const id = e.dataTransfer.getData('text/agenda'); if (id) onSoltar(id, i) }}
+      title={`${c.icon} ${c.label}${i.texto ? ': ' + i.texto : ''}`} style={{ ...MAO, ...fundoItem(i, cores), transform: `rotate(${giroDe(i.id)}deg)` }}
       className={cx('relative w-full rounded-[2px] text-left text-neutral-900 shadow-[0_4px_10px_rgba(0,0,0,.45)] transition hover:rotate-0 hover:scale-105 hover:z-20 cursor-grab active:cursor-grabbing',
-        pequeno ? 'p-1.5 text-[14px] leading-tight' : 'min-h-[96px] p-2.5 pt-3 text-[17px] leading-[1.15] flex flex-col', c.cls, i.feito && 'opacity-60')}>
+        pequeno ? 'p-1.5 text-[14px] leading-tight' : 'min-h-[96px] p-2.5 pt-3 text-[17px] leading-[1.15] flex flex-col', i.feito && 'opacity-60',
+        sobre && 'outline outline-4 outline-offset-2 outline-white/80')}>
       {!pequeno && <span aria-hidden className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-10 rounded-sm bg-white/45 rotate-[-2deg]" />}
       <span className={cx('flex items-start gap-1.5', !pequeno && 'flex-1')}>
         {i.tipo === 'tarefa' && (
@@ -240,7 +340,8 @@ function ItemPostit({ i, me, onAbrir, onMarcar, pequeno }) {
       </span>
       {!pequeno && (
         <span className="mt-1.5 flex items-center gap-1 font-sans text-[10px] text-neutral-700">
-          <span className={cx('rounded px-1 bg-black/10', dele && !i.feito && 'bg-black/20 font-semibold')}>{i.tipo === 'tarefa' ? '👤 ' : i.tipo === 'nota' ? '📝 ' : '🏁 '}{quem ?? '—'}</span>
+          <span className="shrink-0 text-[11px]" title={c.label}>{c.icon}</span>
+          <span className={cx('rounded px-1 bg-black/10 min-w-0 truncate', dele && !i.feito && 'bg-black/20 font-semibold')} title={quem ?? ''}>{i.tipo === 'tarefa' ? (respsDe(i).length > 1 ? '👥 ' : '👤 ') : i.tipo === 'nota' ? '📝 ' : '🏁 '}{quem ?? '—'}</span>
           {i.feito && <span className="ml-auto">{i.feito_por} {hora(i.feito_em)}</span>}
         </span>
       )}
@@ -317,10 +418,10 @@ function Atrasadas({ lista, hoje, onTrazer, onAbrir }) {
         <ul className="space-y-1.5">
           {[...lista].sort((a, b) => a.dia.localeCompare(b.dia)).map((t) => (
             <li key={t.id} className="flex items-center gap-2 text-sm">
-              <span className={cx('h-2.5 w-2.5 shrink-0 rounded-[2px]', corItem(t).dot)} />
+              <Bolinha i={t} />
               <span className="text-xs text-slate-500 tabular-nums">{dataCurta(t.dia)}</span>
               <button onClick={() => onAbrir(t)} className="flex-1 min-w-0 truncate text-left hover:underline" title={t.texto}>{t.texto}</button>
-              <span className="text-xs text-slate-400 shrink-0">{t.responsavel_nome ?? 'Todos'}</span>
+              <span className="text-xs text-slate-400 shrink-0">{nomesResp(t)}</span>
               <button className="text-xs text-orange-300 hover:underline shrink-0" onClick={() => onTrazer(t)} disabled={t.dia === hoje}>Trazer para hoje</button>
             </li>
           ))}
@@ -335,19 +436,23 @@ function Pilula({ ativo, onClick, children }) {
 }
 
 /* ---------- post-it aberto: criar ou editar */
-function ItemAberto({ item, dia: diaNovo, membros, me, act, tagPadrao, onFechar }) {
+function ItemAberto({ item, dia: diaNovo, membros, me, act, tagPadrao, onFechar, onOrdem, posicao }) {
+  const { cores } = useContext(AgendaCtx)
   const novo = !item
   const [texto, setTexto] = useState(item?.texto ?? '')
   const [tipo, setTipo] = useState(item?.tipo ?? 'tarefa')
   const [tag, setTag] = useState(item ? corItem(item).key : (tagPadrao || 'afazer'))
-  const [resp, setResp] = useState(item ? (item.responsavel ?? '') : (me?.user_id ?? ''))
+  // responsáveis marcados (ids); vazio = Todos. Dá para marcar mais de uma pessoa.
+  const [resp, setResp] = useState(item ? respsDe(item).map((r) => r.user_id) : (me?.user_id ? [me.user_id] : []))
+  const alternar = (id) => setResp((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))
   const [dia, setDia] = useState(item?.dia ?? diaNovo)
   const c = corItem({ tag })
 
   const salvar = () => {
     const t = capricha(texto)
     if (!t) { onFechar(); return }
-    const r = membros.find((m) => m.user_id === resp) ?? null
+    const antes = item ? respsDe(item) : []
+    const r = resp.map((id) => membros.find((m) => m.user_id === id) ?? antes.find((x) => x.user_id === id)).filter(Boolean)
     if (novo) {
       if (tipo === 'tarefa') act.tarefa(dia, t, r, tag)
       else if (tipo === 'nota') act.nota(dia, t, tag)
@@ -358,7 +463,7 @@ function ItemAberto({ item, dia: diaNovo, membros, me, act, tagPadrao, onFechar 
       if (tipo !== item.tipo) patch.tipo = tipo
       if ((tag || null) !== (item.tag ?? null)) patch.tag = tag || null
       if (dia !== item.dia) patch.dia = dia
-      if (tipo === 'tarefa' && (resp || null) !== (item.responsavel ?? null)) { patch.responsavel = r?.user_id ?? null; patch.responsavel_nome = r?.name ?? null }
+      if (tipo === 'tarefa' && [...resp].sort().join() !== antes.map((x) => x.user_id).sort().join()) Object.assign(patch, camposResp(r))
       if (Object.keys(patch).length) act.atualizar(item, patch)
     }
     onFechar()
@@ -368,7 +473,8 @@ function ItemAberto({ item, dia: diaNovo, membros, me, act, tagPadrao, onFechar 
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) salvar() }}
       onKeyDown={(e) => { if (e.key === 'Escape') salvar() }}>
       <div className="w-full max-w-md space-y-3 my-auto">
-        <div className={cx('relative aspect-[4/3] mx-auto rounded-[3px] p-6 pt-8 text-neutral-900 shadow-[0_20px_50px_rgba(0,0,0,.7)] flex flex-col rotate-[-1deg]', c.cls)}>
+        <div className="relative aspect-[4/3] mx-auto rounded-[3px] p-6 pt-8 text-neutral-900 shadow-[0_20px_50px_rgba(0,0,0,.7)] flex flex-col rotate-[-1deg]"
+          style={fundoItem({ tipo, responsaveis: resp, autor: item?.autor ?? me?.user_id }, cores)}>
           <span aria-hidden className="absolute -top-3 left-1/2 -translate-x-1/2 h-6 w-24 rounded-sm bg-white/45 rotate-[-3deg]" />
           <div className="flex items-center gap-2 text-xs font-semibold text-neutral-700 mb-1">
             <span>{c.icon} {c.label}</span>
@@ -387,16 +493,18 @@ function ItemAberto({ item, dia: diaNovo, membros, me, act, tagPadrao, onFechar 
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Etiqueta</div>
             <div className="flex flex-wrap gap-1.5">
               {TAGS.map((o) => (
-                <Pilula key={o.key || 'sem'} ativo={tag === o.key} onClick={() => setTag(o.key)}><span className={cx('h-3 w-3 rounded-[2px]', o.dot)} />{o.label}</Pilula>
+                <Pilula key={o.key || 'sem'} ativo={tag === o.key} onClick={() => setTag(o.key)}>{o.icon} {o.label}</Pilula>
               ))}
             </div>
           </div>
           {tipo === 'tarefa' && (
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Responsável</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Responsáveis <span className="normal-case tracking-normal font-normal text-slate-500">· pode marcar mais de uma pessoa</span>
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                <Pilula ativo={!resp} onClick={() => setResp('')}>Todos</Pilula>
-                {membros.map((m) => <Pilula key={m.user_id} ativo={resp === m.user_id} onClick={() => setResp(m.user_id)}>{m.name}</Pilula>)}
+                <Pilula ativo={!resp.length} onClick={() => setResp([])}>Todos</Pilula>
+                {membros.map((m) => <Pilula key={m.user_id} ativo={resp.includes(m.user_id)} onClick={() => alternar(m.user_id)}>{resp.includes(m.user_id) ? '✓ ' : ''}{m.name}</Pilula>)}
               </div>
             </div>
           )}
@@ -405,6 +513,13 @@ function ItemAberto({ item, dia: diaNovo, membros, me, act, tagPadrao, onFechar 
               className="rounded-lg bg-white/5 ring-1 ring-white/10 px-2 py-1 text-slate-200 [color-scheme:dark]" title="Dia do post-it" />
             {!novo && item.tipo === 'tarefa' && (
               <Pilula ativo={item.feito} onClick={() => act.marcar(item, !item.feito)}>{item.feito ? '✓ Feita' : '☐ Marcar como feita'}</Pilula>
+            )}
+            {!novo && posicao?.n > 1 && (
+              <span className="flex items-center gap-1" title="Mudar a posição deste post-it no dia (no computador também dá para arrastar em cima de outro post-it)">
+                <Pilula ativo={false} onClick={() => onOrdem(item, -1)}>↑ Subir</Pilula>
+                <Pilula ativo={false} onClick={() => onOrdem(item, 1)}>↓ Descer</Pilula>
+                <span className="text-[11px] text-slate-500 tabular-nums">{posicao.k + 1}º de {posicao.n}</span>
+              </span>
             )}
             {!novo && <span className="text-[11px] text-slate-500">Criado por {item.autor_nome ?? '—'}</span>}
           </div>
@@ -473,7 +588,7 @@ function ReviewAberto({ dia, revs, me, act, membros, pendentes, onFechar }) {
               <ul className="space-y-1.5">
                 {pendentes.map((t) => (
                   <li key={t.id} className="flex items-center gap-2">
-                    <span className={cx('h-2.5 w-2.5 shrink-0 rounded-[2px]', corItem(t).dot)} />
+                    <Bolinha i={t} />
                     <span className="flex-1 min-w-0 truncate" title={t.texto}>{t.texto}</span>
                     <button className="text-xs text-slate-400 hover:text-white shrink-0" onClick={() => act.marcar(t, true)}>✓ Feita</button>
                     <button className="text-xs text-orange-300 hover:underline shrink-0" onClick={() => act.atualizar(t, { dia: amanha })}>Levar para {dataCurta(amanha)}</button>
