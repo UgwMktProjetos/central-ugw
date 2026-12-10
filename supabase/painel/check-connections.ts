@@ -518,13 +518,16 @@ async function alertNewStrong(s: any) {
       if (dias >= STRONG_DAYS) fortes.push({ key: 'forte#' + c.id + '#' + since, linha: '• ' + nome + ' — ' + esc(c.operation || 'Leona') + ' — ' + dias + ' dias seguidos na Leona' })
     } else if (c.status === 'estoque' && c.platform === 'Chip Flow' && c.stage === 'pronto') {
       const dias = c.warmup_started_at ? Math.floor((Date.now() - Date.parse(c.warmup_started_at)) / 86_400_000) : null
-      fortes.push({ key: 'forte#' + c.id + '#cf#' + (c.status_changed_at ?? ''), linha: '• ' + nome + ' — Chip Flow' + (c.chipflow_account ? ' ' + esc(c.chipflow_account) : '') + ' — pronto' + (dias != null ? ' (aqueceu ' + dias + ' dias)' : '') })
+      // um aviso só por chip do Chip Flow: cair e voltar não faz o chip virar forte de novo
+      fortes.push({ key: 'forte#' + c.id + '#cf', linha: '• ' + nome + ' — Chip Flow' + (c.chipflow_account ? ' ' + esc(c.chipflow_account) : '') + ' — pronto' + (dias != null ? ' (aqueceu ' + dias + ' dias)' : '') })
     }
   }
   const { data: old, error: e2 } = await admin.from('telegram_sent').select('key').like('key', 'forte#%')
   if (e2) throw new Error(e2.message)
   const known = new Set((old ?? []).map((r: any) => r.key))
-  const novos = fortes.filter((f) => !known.has(f.key))
+  // Chip Flow: já avisado antes (inclusive pela chave antiga, que tinha a data da última mudança) = não é novo
+  const cfAvisado = new Set([...known].filter((k) => k.includes('#cf')).map((k) => k.split('#cf')[0] + '#cf'))
+  const novos = fortes.filter((f) => !known.has(f.key) && !cfAvisado.has(f.key))
   if (!novos.length) return { fortes: fortes.length, avisados: 0 }
   if (!known.size) { // primeira vez: só registra
     await admin.from('telegram_sent').insert(novos.map((f) => ({ key: f.key })))
