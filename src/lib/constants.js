@@ -59,9 +59,11 @@ export const isQuebraGalho = (c) => { const d = warmDays(c); return isWarming(c)
 export const viewStatus = (c) => (isStrong(c) ? 'fortes' : isQuebraGalho(c) ? 'quebra_galho' : isWarming(c) ? 'aquecimento' : c.status)
 /** Situação principal (sem as etiquetas): ChipFlow vale também para os chips de Quebra Galho / Chips Fortes do Chip Flow */
 export const baseStatus = (c) => (isWarming(c) ? 'aquecimento' : c.status)
-/** O chip entra nesse filtro? ChipFlow não exclui Quebra Galho nem Chips Fortes; Quebra Galho e Chips Fortes se excluem. */
+/** O chip entra nesse filtro? ChipFlow não exclui Quebra Galho nem Chips Fortes; Quebra Galho e Chips Fortes se excluem.
+ *  Leona vale para todos os chips conectados na Leona, inclusive os Chips Fortes (é o mesmo número do menu). */
 export function inStatus(c, key) {
-  if (key === 'fortes') return isStrong(c)
+  // Chips Fortes: todos, em qualquer situação (Leona, ChipFlow e os que caíram sendo fortes)
+  if (key === 'fortes') return showsStrong(c)
   if (key === 'quebra_galho') return isQuebraGalho(c)
   if (key === 'aquecimento') return isWarming(c)
   return c.status === key && !isWarming(c)
@@ -124,7 +126,7 @@ export const APARELHOS = [
   { value: 'G7P', label: 'Moto G7 Play', whats: 4, info: '4 perfis WB1–WB4 configurados' },
   { value: 'A05s', label: 'Galaxy A05s', whats: 3, info: 'app + Dual Messenger + Espaço Privado' },
   { value: 'A02', label: 'Galaxy A02', whats: 1, info: 'sem Dual Messenger / Pasta Segura' },
-  { value: 'A10', label: 'Galaxy A10', whats: 3, info: 'comum + Business + perfil de trabalho · RAM apertada' },
+  { value: 'A10', label: 'Galaxy A10', whats: 2, info: 'Business + perfil de trabalho (Business) · RAM apertada' },
   { value: 'A30', label: 'Galaxy A30', whats: 2, info: 'principal + perfil de trabalho' },
   { value: 'A32', label: 'Galaxy A32', whats: 2, info: 'principal + perfil de trabalho' },
   { value: 'RN8', label: 'Redmi Note 8', whats: 4, info: '4 perfis WB1–WB4 · até 8–12 com Apps Duplos' },
