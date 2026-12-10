@@ -115,6 +115,9 @@ export const missingInLeona = (chip) =>
 // Aparelhos com vários WhatsApps (perfis, perfil de trabalho, Dual Messenger…) — tracking-aparelhos de 09/12/2026
 // whats = quantos WhatsApps o aparelho comporta hoje (já configurado)
 export const APARELHOS = [
+  { value: 'G30A', label: 'Moto G30 nº1', whats: 20, info: 'root · perfis WB01–WB20' },
+  { value: 'G30B', label: 'Moto G30 nº2', whats: 1, info: 'sem root · porta USB com defeito (ADB por Wi-Fi)' },
+  { value: 'ONE', label: 'Motorola One Action', whats: 1, info: 'root impossível · teto de 4 perfis' },
   { value: 'G5s', label: 'Moto G5s', whats: 5, info: 'root · perfis WB1–WB5 (limite 20, fluido ~10)' },
   { value: 'e13', label: 'Moto e13', whats: 4, info: 'sem root · 4 perfis' },
   { value: 'e20', label: 'Moto e20', whats: 1, info: 'Android Go · 1 (ou 2 com WhatsApp comum + Business)' },
