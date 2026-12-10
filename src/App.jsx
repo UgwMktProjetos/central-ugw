@@ -38,6 +38,12 @@ import Banco from './views/finance/Banco'
 import Metas from './views/finance/Metas'
 import Lucro from './views/finance/Lucro'
 import Caixa from './views/finance/Caixa'
+import { CopilotoProvider } from './lib/copiloto/store'
+import CopilotoGeral from './views/copiloto/Geral'
+import CopilotoDiario from './views/copiloto/Diario'
+import CopilotoTestes from './views/copiloto/Testes'
+import CopilotoFacebook from './views/copiloto/Facebook'
+import CopilotoRegras from './views/copiloto/Regras'
 
 // guarda o código de convite do link (?convite=...) até o login terminar
 const params = new URLSearchParams(window.location.search)
@@ -116,7 +122,7 @@ function NewPassword() {
 function Loaded() {
   const { data } = useStore()
   if (!data) return <Splash />
-  return <FinanceProvider><EmailsProvider><LeonaErrosProvider><AgendaProvider><TestesProvider><FlowsProvider><Shell /></FlowsProvider></TestesProvider></AgendaProvider></LeonaErrosProvider></EmailsProvider></FinanceProvider>
+  return <FinanceProvider><CopilotoProvider><EmailsProvider><LeonaErrosProvider><AgendaProvider><TestesProvider><FlowsProvider><Shell /></FlowsProvider></TestesProvider></AgendaProvider></LeonaErrosProvider></EmailsProvider></CopilotoProvider></FinanceProvider>
 }
 
 function Splash() {
@@ -224,6 +230,11 @@ const NAV = [
   { key: 'lucro', label: 'Lucro', title: 'Distribuição de Lucro', icon: '÷', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'roi', label: 'ROI', title: 'ROI por Campanha e Chip', icon: '%', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'caixa', label: 'Caixa', title: 'Caixa', icon: '▣', area: 'ugw', fin: true },
+  { key: 'anuncios', label: 'Anúncios', title: 'Copiloto de Anúncios', icon: '◈', area: 'ugw', fin: true },
+  { key: 'ads-diario', label: 'Diário', title: 'Copiloto de Anúncios · Diário', icon: '◈', area: 'ugw', fin: true, grupo: 'anuncios' },
+  { key: 'ads-testes', label: 'Testes', title: 'Copiloto de Anúncios · Testes', icon: '◈', area: 'ugw', fin: true, grupo: 'anuncios' },
+  { key: 'ads-facebook', label: 'Facebook', title: 'Copiloto de Anúncios · Facebook', icon: '◈', area: 'ugw', fin: true, grupo: 'anuncios' },
+  { key: 'ads-regras', label: 'Regras', title: 'Copiloto de Anúncios · Regras', icon: '◈', area: 'ugw', fin: true, grupo: 'anuncios' },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
   { key: 'frota', label: 'Frota de Aparelhos', title: 'Frota de Aparelhos', icon: '▯' },
@@ -251,6 +262,7 @@ const ABAS = {
   historico: [['historico', 'Todos os Eventos'], ['vistos', 'Vistos Hoje']],
   notas: [['notas', 'Minhas Anotações'], ['testes', 'Testes de Conexão']],
   faturamento: [['faturamento', 'Diário'], ['roi', 'ROI por Campanha e Chip'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
+  anuncios: [['anuncios', 'Visão Geral'], ['ads-diario', 'Diário'], ['ads-testes', 'Testes'], ['ads-facebook', 'Facebook'], ['ads-regras', 'Regras']],
 }
 const grupoDe = (view) => NAV.find((n) => n.key === view)?.grupo ?? view
 
@@ -271,7 +283,7 @@ function Shell() {
   const quedasHoje = data.events.filter((e) => e.type === 'disconnected' && (!e.platform || e.platform === 'Leona') && new Date(e.created_at).toDateString() === hojeStr).length
   const flows = useFlows()
   const [route, setRoute] = useState(parseHash)
-  const [pastas, setPastas] = usePref('menu.pastas', { org: true, fin: true, cont: true, flu: true, mais: false })
+  const [pastas, setPastas] = usePref('menu.pastas', { org: true, fin: true, ads: true, cont: true, flu: true, mais: false })
   const [maisAberto, setMaisAberto] = useState(false)
   const togglePasta = (k) => setPastas((p) => ({ ...p, [k]: !(p?.[k] ?? true) }))
   useEffect(() => {
@@ -327,6 +339,11 @@ function Shell() {
             <SideItem active={route.view === 'banco'} onClick={() => nav('banco')} icon="⌂" label="Conta Simples" count={aClassificar || null} hot hotCls="bg-red-500 text-white" />
             <SideItem active={route.view === 'lancamentos'} onClick={() => nav('lancamentos')} icon="⇅" label="Entradas e Saídas" />
             <SideItem active={route.view === 'caixa'} onClick={() => nav('caixa')} icon="▣" label="Caixa" />
+          </Pasta>
+        )}
+        {finOk && (
+          <Pasta label="Anúncios" open={pastas?.ads ?? true} onToggle={() => togglePasta('ads')}>
+            <SideItem active={grupo === 'anuncios'} onClick={() => nav('anuncios')} icon="◈" label="Copiloto de Anúncios" />
           </Pasta>
         )}
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
@@ -393,7 +410,7 @@ function Shell() {
             </div>
           </div>
         )}
-        {ABAS[grupo] && (!ABAS[grupo].some(([k]) => k === 'metas' || k === 'lucro') || finOk) && (
+        {ABAS[grupo] && (!['faturamento', 'anuncios'].includes(grupo) || finOk) && (
           <div className="mb-4 flex gap-1.5 overflow-x-auto no-scrollbar">
             {ABAS[grupo].map(([k, l, dot]) => {
               const n = {
@@ -422,6 +439,11 @@ function Shell() {
         {route.view === 'metas' && <Metas />}
         {route.view === 'lucro' && <Lucro />}
         {route.view === 'caixa' && <Caixa />}
+        {route.view === 'anuncios' && <CopilotoGeral />}
+        {route.view === 'ads-diario' && <CopilotoDiario />}
+        {route.view === 'ads-testes' && <CopilotoTestes />}
+        {route.view === 'ads-facebook' && <CopilotoFacebook />}
+        {route.view === 'ads-regras' && <CopilotoRegras />}
         {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
         {route.view === 'numeros' && <NumbersView />}
         {route.view === 'frota' && <FrotaView />}
