@@ -16,8 +16,6 @@ insert into public.rotinas (chave, nome, descricao, onde, maquina, a_cada_min, h
   ('registrar-trocas',    'Registro de Trocas de Instância', 'Anota quando um chip troca de instância.',                                  'Supabase', 'Supabase', 1,    null,             10),
   ('rotinas-conferir',    'Conferência das Rotinas',         'Lê o resultado das funções e dos jobs do Supabase para esta tela.',        'Supabase', 'Supabase', 1,    null,             10),
   ('rotinas-vigia',       'Vigia das Rotinas',               'Avisa no Telegram quando uma rotina dá erro ou atrasa.',                   'Supabase', 'Supabase', 5,    null,             15),
-  ('meta-gasto',          'Gasto da Meta',                   'Busca o gasto de todas as Contas Dólar e grava para o Faturamento.',      'Supabase', 'Supabase', 30,   null,             30),
-  ('leona-vendas',        'Vendas da Leona',                 'Puxa as vendas das duas Leonas para o ROI por Campanha e Chip.',          'Supabase', 'Supabase', 30,   null,             30),
   ('queda-pausa-meta',    'Robô de Quedas',                  'Pausa as campanhas do número que caiu (19h às 9h). Só avisa se der erro.', 'Supabase', 'Supabase', null, null,             15),
   -- no PC principal (precisam do trecho de registro no fim de cada rotina)
   ('pc-vinicius-ligado',  'PC-Vinicius Ligado',              'Sinal de vida do PC principal (Agendador de Tarefas do Windows).',        'PC',       'PC-Vinicius', 15, null,           20),
