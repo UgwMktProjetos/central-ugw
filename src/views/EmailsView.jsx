@@ -249,6 +249,13 @@ function Mensagem({ m, chip, mostrarPara, aberta, onToggle, copiar, onIrCaixa })
             <span className="text-[10px] text-emerald-300/80">⧉ copiar</span>
           </button>
         )}
+        {!m.codigo && m.link && (
+          <a href={m.link} target="_blank" rel="noopener noreferrer" title="Abrir o link de confirmação numa aba nova"
+            className="shrink-0 flex flex-col items-center justify-center px-3 sm:px-4 border-l border-white/10 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200">
+            <span className="font-bold text-sm sm:text-base">Confirmar ↗</span>
+            <span className="text-[10px] text-emerald-300/80">abrir o link</span>
+          </a>
+        )}
       </div>
       {aberta && (
         <div className="border-t border-white/10 px-3 py-3 space-y-2">
@@ -256,6 +263,14 @@ function Mensagem({ m, chip, mostrarPara, aberta, onToggle, copiar, onIrCaixa })
             De <span className="text-slate-300">{m.de_nome} &lt;{m.de}&gt;</span> · para{' '}
             <button className="font-mono text-slate-300 underline decoration-dotted" onClick={onIrCaixa}>{m.para}</button> · {fmtDateTime(m.recebido_em)}
           </div>
+          {m.link && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/30 p-2">
+              <a href={m.link} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 px-3 py-1.5 text-sm font-semibold text-emerald-100">Abrir o Link de Confirmação ↗</a>
+              <Button size="sm" variant="ghost" onClick={() => copiar(m.link, 'Link copiado')}>⧉ Copiar Link</Button>
+              <span className="text-[11px] text-slate-400 break-all w-full">{m.link}</span>
+            </div>
+          )}
           {m.texto
             ? <div className="text-sm text-slate-200 whitespace-pre-wrap break-words rounded-xl bg-black/30 p-3 max-h-96 overflow-y-auto">{m.texto}</div>
             : m.html

@@ -17,8 +17,10 @@ function plataformaDe(de = '', assunto = '') {
   return 'outro'
 }
 
-// mesma regra do app (src/lib/emails.jsx)
+// mesma regra do app (src/lib/emails.jsx): números dentro de links não são código
+const semLinks = (s = '') => String(s ?? '').replace(/\bhttps?:\/\/[^\s<>"'`]+|\bwww\.[^\s<>"'`]+/gi, ' ')
 function acharCodigo(assunto = '', texto = '') {
+  assunto = semLinks(assunto); texto = semLinks(texto)
   const tudo = `${assunto}\n${texto}`
   const limpa = (c: string) => c.replace(/[\s-]/g, '')
   let m = tudo.match(/\bFB-(\d{5,8})\b/)
