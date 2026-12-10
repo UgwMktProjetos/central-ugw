@@ -31,6 +31,7 @@ import { usePref } from './lib/prefs'
 import VisaoGeral from './views/finance/VisaoGeral'
 import Lancamentos from './views/finance/Lancamentos'
 import Faturamento from './views/finance/Faturamento'
+import Roi from './views/finance/Roi'
 import Banco from './views/finance/Banco'
 import Metas from './views/finance/Metas'
 import Lucro from './views/finance/Lucro'
@@ -219,6 +220,7 @@ const NAV = [
   { key: 'lancamentos', label: 'Entradas e Saídas', title: 'Entradas e Saídas', icon: '⇅', area: 'ugw', fin: true },
   { key: 'metas', label: 'Metas', title: 'Metas do Mês', icon: '◉', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'lucro', label: 'Lucro', title: 'Distribuição de Lucro', icon: '÷', area: 'ugw', fin: true, grupo: 'faturamento' },
+  { key: 'roi', label: 'ROI', title: 'ROI por Campanha e Chip', icon: '%', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'caixa', label: 'Caixa', title: 'Caixa', icon: '▣', area: 'ugw', fin: true },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
@@ -244,7 +246,7 @@ const ABAS = {
   aquecimento: [['aquecimento', 'Aquecendo', 'bg-green-500'], ['quebra', 'Quebra Galho', 'bg-teal-400'], ['fortes', 'Chips Fortes', 'bg-blue-500']],
   historico: [['historico', 'Todos os Eventos'], ['vistos', 'Vistos Hoje']],
   notas: [['notas', 'Minhas Anotações'], ['testes', 'Testes de Conexão']],
-  faturamento: [['faturamento', 'Diário'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
+  faturamento: [['faturamento', 'Diário'], ['roi', 'ROI por Campanha e Chip'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
 }
 const grupoDe = (view) => NAV.find((n) => n.key === view)?.grupo ?? view
 
@@ -408,6 +410,7 @@ function Shell() {
         {route.view === 'notas' && <PostitsView />}
         {route.view === 'testes' && <TestesConexaoView />}
         {route.view === 'faturamento' && <Faturamento />}
+        {route.view === 'roi' && <Roi />}
         {route.view === 'banco' && <Banco />}
         {route.view === 'lancamentos' && <Lancamentos />}
         {route.view === 'metas' && <Metas />}
