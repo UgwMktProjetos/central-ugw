@@ -25,6 +25,7 @@ import { AgendaProvider, useAgenda } from './lib/agenda'
 import AgendaView from './views/AgendaView'
 import PostitsView from './views/PostitsView'
 import TestesConexaoView from './views/TestesConexaoView'
+import FrotaView from './views/FrotaView'
 import { TestesProvider } from './lib/testes'
 import { FinanceProvider, useFinance } from './lib/finance'
 import { usePref } from './lib/prefs'
@@ -224,6 +225,7 @@ const NAV = [
   { key: 'caixa', label: 'Caixa', title: 'Caixa', icon: '▣', area: 'ugw', fin: true },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
+  { key: 'frota', label: 'Frota de Aparelhos', title: 'Frota de Aparelhos', icon: '▯' },
   { key: 'chips', label: 'Chips', icon: '▤', prim: true },
   { key: 'descansando', label: 'Descansando', title: 'Chips Descansando', icon: '☾' },
   { key: 'descanso', label: 'Descanso', title: 'Chips em Descanso', icon: '◐', grupo: 'leona' },
@@ -328,6 +330,7 @@ function Shell() {
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
         <SideItem active={route.view === 'numeros'} onClick={() => nav('numeros')} icon="▤" label="Todos os Números" />
+        <SideItem active={route.view === 'frota'} onClick={() => nav('frota')} icon="▯" label="Frota de Aparelhos" />
         <div className="text-[10px] uppercase tracking-wider text-slate-500 px-3 mt-3 mb-1">Plataformas</div>
         {/* Leona (com Descanso e Caídos nas abas de cima), ChipFlow (Aquecendo, Quebra Galho, Chips Fortes) e Status */}
         <SideItem active={grupo === 'leona'} onClick={() => goStatus('ativo')}
@@ -418,6 +421,7 @@ function Shell() {
         {route.view === 'caixa' && <Caixa />}
         {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
         {route.view === 'numeros' && <NumbersView />}
+        {route.view === 'frota' && <FrotaView />}
         {route.view === 'descansando' && <DescansandoView />}
         {route.view === 'chips' && <ChipsView status={route.status} setStatus={goStatus} />}
         {route.view === 'emails' && <EmailsView />}
