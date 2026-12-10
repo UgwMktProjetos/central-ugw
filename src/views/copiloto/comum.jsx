@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Badge, Button, Card, Modal } from '../../components/ui'
 import * as E from '../../lib/copiloto/engine'
-import { budBRL, budMovedFor, CLS_LABEL, curSym, diaLocal, horaLocal, seqVis, unitBud } from '../../lib/copiloto/analise'
+import { budBRL, budMovedFor, CLS_LABEL, OP_NOME, OPERACOES, curSym, diaLocal, horaLocal, seqVis, unitBud } from '../../lib/copiloto/analise'
 import { useCopiloto } from '../../lib/copiloto/store'
 import { cx, fmtAgo } from '../../lib/utils'
 
@@ -121,7 +121,7 @@ export function sortBy(list, sort, get = (r, k) => r[k]) {
 /* ---------------------------------------------------------------- topo: situação, período, contas, atualizar */
 const PERIODOS = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7d', 'Últimos 7 Dias'], ['custom', 'Personalizado']]
 export function Topo({ periodo: comPeriodo = true }) {
-  const { previa, sync, atualizar, atualizando, periodo, setPeriodo, contas, contasTela, setContasTela, erro, model } = useCopiloto()
+  const { previa, sync, atualizar, atualizando, periodo, setPeriodo, contas, contasTela, setContasTela, operacao, setOperacao, erro, model } = useCopiloto()
   const [abrirContas, setAbrirContas] = useState(false)
   const det = sync?.detalhes || {}
   const usadas = contas.filter((c) => c.usar)
@@ -164,6 +164,10 @@ export function Topo({ periodo: comPeriodo = true }) {
             <input type="date" value={periodo.end || ''} max={model?.today} onChange={(e) => setPeriodo({ ...periodo, end: e.target.value })} className="rounded-xl bg-white/5 ring-1 ring-white/10 px-2 py-1.5 text-sm" aria-label="Até" />
           </>
         )}
+        <select value={operacao} onChange={(e) => setOperacao(e.target.value)}
+          className="rounded-xl bg-[#1a1a1a] ring-1 ring-white/10 px-3 py-2 text-sm" aria-label="Operação">
+          {OPERACOES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
         <div className="relative">
           <Button size="sm" onClick={() => setAbrirContas((v) => !v)} aria-haspopup="true">
             {contasTela ? sel.length + ' Conta(s)' : 'Todas as Contas'} ▾
@@ -209,7 +213,7 @@ export function UnitModal({ unitId, onClose }) {
           <div className="text-[10px] uppercase tracking-wider text-slate-500">{u.abo ? 'Conjunto (Orçamento ABO)' : 'Campanha'}</div>
           <div className="font-semibold break-words">{u.camp}</div>
           {u.abo && <div className="text-xs text-slate-400">Conjunto: {u.adset}</div>}
-          <div className="text-xs text-sky-300 uppercase">{u.acctName}{u.offer ? ' · ' + u.offer : ''}</div>
+          <div className="text-xs text-sky-300 uppercase">{u.acctName}{u.offer ? ' · ' + u.offer : ''}{u.op ? ' · Operação ' + OP_NOME[u.op] : ''}</div>
           <div className="text-[11px] font-mono text-slate-500">{u.campId}</div>
         </div>
         <p className="text-slate-200">{r.primary}</p>

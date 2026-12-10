@@ -56,7 +56,7 @@ export default function CopilotoGeral() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-semibold text-sm break-words">{u.name}</div>
-                  <div className="text-[11px] text-sky-300 uppercase">{u.acctName}{u.offer ? ' · ' + u.offer : ''}</div>
+                  <div className="text-[11px] text-sky-300 uppercase">{u.acctName}{u.offer ? ' · ' + u.offer : ''}{u.op ? ' · ' + (u.op === 'ugw' ? 'UGW' : 'VINI') : ''}</div>
                 </div>
                 <Acao a={u.res.action} className="shrink-0" />
               </div>

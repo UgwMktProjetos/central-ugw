@@ -12,8 +12,8 @@
 //
 // Segredos (Edge Functions → Secrets): usa os MESMOS que o meta-gasto, o leona-vendas e o robô de quedas já usam.
 //   META_TOKEN            token da Meta (só precisa de ads_read para esta função)
-//   LEONA_TOKEN_VINICIUS  Leona 1: vendas do Brasil (a que o Copiloto chamava de "Leona")
-//   LEONA_TOKEN_UGW       Leona 2: México + CONTA DÓLAR 6 (a "Leona2" do Copiloto). Opcional.
+//   LEONA_TOKEN_VINICIUS  Leona 1: operação Vini
+//   LEONA_TOKEN_UGW       Leona 2: operação UGW. Opcional. (cop_vendas.mx = true marca as vendas dela)
 //   Se as contas forem outras, crie META_ACCESS_TOKEN, LEONA_TOKEN_VENDAS ou LEONA_TOKEN_MX: eles têm prioridade.
 //   META_API_VERSION      opcional (padrão v23.0)
 //
@@ -362,7 +362,7 @@ Deno.serve(async (req) => {
         }
         det.vendasLidasMx = v.linhas.length
         mxOk = !v.cortou
-      } catch (e) { avisos.push('Leona2 (México): ' + ((e as Error).message || e) + '. As vendas já salvas de lá foram mantidas.') }
+      } catch (e) { avisos.push('Leona 2 (UGW): ' + ((e as Error).message || e) + '. As vendas já salvas de lá foram mantidas.') }
     }
     if (vendasOk) {
       const rows: any[] = []

@@ -65,6 +65,7 @@ export function buildModel(raw, cfgIn, opts = {}) {
   let loadedFrom = null
   ;(raw.vendas || []).forEach((v) => {
     const a = get(v.anuncio), d = String(v.dia).slice(0, 10), r = a.days[d] || (a.days[d] = {})
+    if (v.mx) a.opU = (a.opU || 0) + (v.vendas || 0); else a.opV = (a.opV || 0) + (v.vendas || 0)
     r.sales = (r.sales || 0) + (v.vendas || 0); r.revenue = (r.revenue || 0) + Number(v.faturamento || 0)
     Object.entries(v.produtos || {}).forEach(([k, n]) => { a.products[k] = (a.products[k] || 0) + n })
     Object.entries(v.conexoes || {}).forEach(([k, n]) => { a.conns[k] = (a.conns[k] || 0) + n })
@@ -101,6 +102,13 @@ export function buildModel(raw, cfgIn, opts = {}) {
     a.name = adName(a); a.acct = cx.acct; a.campName = cx.campaign; a.adsetName = cx.adset
     a.nameKey = norm(cx.campaign + ' ' + cx.adset + ' ' + a.name); a.currency = acctCur(cx.acct)
   })
+  // OPERAÇÃO de cada anúncio: de qual Leona vêm as vendas dele (Leona 1 = Vini, Leona 2 = UGW).
+  // Anúncio ainda sem venda herda a operação da conta de anúncio (a que mais vende nela).
+  const opConta = {}
+  allAds.forEach((a) => { const o = opConta[a.acct] || (opConta[a.acct] = { v: 0, u: 0 }); o.v += a.opV || 0; o.u += a.opU || 0 })
+  const opDe = (v, u, acct) => (u > v ? 'ugw' : v > 0 ? 'vini' : acct && opConta[acct] && opConta[acct].v + opConta[acct].u > 0 ? (opConta[acct].u > opConta[acct].v ? 'ugw' : 'vini') : '')
+  allAds.forEach((a) => { a.op = opDe(a.opV || 0, a.opU || 0, a.acct) })
+  Object.values(accts).forEach((c) => { c.op = opDe(0, 0, c.id) })
   const byId = {}
   const results = allAds.map((a) => {
     const r = E.evaluateAd(a, cfg, ctx)
@@ -121,9 +129,9 @@ export function buildModel(raw, cfgIn, opts = {}) {
     const u = units[key] || (units[key] = {
       id: key, abo, campId: t.camp || '', camp: (c && c.name) || a.campName || '(sem campanha)',
       adsetId: abo ? t.adset : '', adset: abo && s ? s.name : '', acct: t.acct, acctName: acctName(t.acct) || 'Sem conta',
-      days: {}, hasSpend: true, ads: 0,
+      days: {}, hasSpend: true, ads: 0, opV: 0, opU: 0,
     })
-    u.ads++
+    u.ads++; u.opV += a.opV || 0; u.opU += a.opU || 0
     Object.entries(a.days).forEach(([d, x]) => {
       const y = u.days[d] || (u.days[d] = { spend: 0, sales: 0, revenue: 0 })
       y.spend += x.spend || 0; y.sales += x.sales || 0; y.revenue += x.revenue || 0
@@ -133,6 +141,7 @@ export function buildModel(raw, cfgIn, opts = {}) {
     u.nameKey = norm(u.camp + ' ' + u.adset)
     u.currency = acctCur(u.acct)
     u.offer = offerOf(u.camp + ' ' + u.adset, cfg)
+    u.op = opDe(u.opV, u.opU, u.acct)
     u.res = E.evaluateAd(u, cfg, ctx)
     u.seq = u.res.seq; u.targets = u.res.targets
     u.m = E.summarize(u, E.dateRange(today, 3), ctx)
@@ -151,13 +160,17 @@ export function buildModel(raw, cfgIn, opts = {}) {
 function num(v) { return v == null || v === '' ? null : Number(v) }
 
 /* ------------------------------------------------------------------ filtro de contas da tela */
-export function filterByAccounts(model, sel) {
-  if (!sel) return model
+export const OPERACOES = [['todas', 'Todas as Operações'], ['vini', 'Operação Vini'], ['ugw', 'Operação UGW']]
+export const OP_NOME = { vini: 'Vini', ugw: 'UGW' }
+export function filterByAccounts(model, sel, op) {
+  if (op === 'todas') op = null
+  if (!sel && !op) return model
+  const ok = (x) => !!x && (!sel || sel[x.acct]) && (!op || x.op === op)
   return {
-    ...model,
-    ads: model.ads.filter((a) => sel[a.acct]),
-    results: model.results.filter((r) => sel[(model.adById[r.id] || {}).acct]),
-    units: model.units.filter((u) => sel[u.acct]),
+    ...model, opFiltro: op || null,
+    ads: model.ads.filter(ok),
+    results: model.results.filter((r) => ok(model.adById[r.id])),
+    units: model.units.filter(ok),
   }
 }
 
@@ -379,6 +392,7 @@ export function fbGroups(model, dates, sel) {
   // todas as campanhas das contas escolhidas aparecem, mesmo sem nenhum anúncio com gasto
   Object.entries(tr.campaigns).forEach(([id, x]) => {
     if (camps[id] || (sel && !sel[x.acct])) return
+    if (model.opFiltro) return                                            // com operação escolhida, só o que tem anúncio dela
     camps[id] = blank(id, x.name || 'Campanha …' + id.slice(-6), x.acct, { status: x.status, bud: budOf('campaign', id, x.acct) })
   })
   const derive = (r) => {

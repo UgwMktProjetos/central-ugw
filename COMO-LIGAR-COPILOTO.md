@@ -20,8 +20,8 @@ O fim desse arquivo já agenda a leitura a cada 15 minutos. Ela só começa a fu
 3. Em **Details** da função, deixe **Verify JWT** desligado e salve (igual às outras funções da Central).
 
 **Não precisa de chave nova.** A função usa os mesmos segredos do Gasto da Meta e do robô de quedas,
-que já estão em **Edge Functions › Secrets**: `META_TOKEN`, `LEONA_TOKEN_VINICIUS` (Leona 1, vendas do
-Brasil) e `LEONA_TOKEN_UGW` (Leona 2, México e CONTA DÓLAR 6). Só confira que os três estão lá.
+que já estão em **Edge Functions › Secrets**: `META_TOKEN`, `LEONA_TOKEN_VINICIUS` (Leona 1,
+operação Vini) e `LEONA_TOKEN_UGW` (Leona 2, operação UGW). Só confira que os três estão lá.
 
 ## 3. Conferir
 
@@ -32,6 +32,12 @@ Brasil) e `LEONA_TOKEN_UGW` (Leona 2, México e CONTA DÓLAR 6). Só confira que
 
 Se aparecer uma faixa vermelha ou amarela no topo, ela diz o que faltou (por exemplo, uma chave
 errada ou uma conta sem permissão).
+
+## Operação Vini e Operação UGW
+
+No topo de cada tela dá para escolher **Todas as Operações**, **Operação Vini** ou **Operação UGW**.
+A separação é pela Leona: campanha que vende na Leona 1 é do Vini, e a que vende na Leona 2 é da UGW.
+Campanha que ainda não vendeu fica na operação que mais vende naquela conta de anúncio.
 
 ## O que tem em cada aba
 

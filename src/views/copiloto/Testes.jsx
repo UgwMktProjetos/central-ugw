@@ -72,7 +72,7 @@ export default function CopilotoTestes() {
                   <tr key={r.u.id} className="border-b border-white/5 hover:bg-white/[.04] cursor-pointer align-top" onClick={() => setAberto(r.u.id)}>
                     <td className="px-3 py-2 min-w-[240px] max-w-[340px]">
                       <div className="font-medium break-words">{r.u.name}</div>
-                      <div className="text-[11px] text-sky-300 uppercase">{r.u.acctName}{r.u.offer ? ' · ' + r.u.offer : ''}</div>
+                      <div className="text-[11px] text-sky-300 uppercase">{r.u.acctName}{r.u.offer ? ' · ' + r.u.offer : ''}{r.u.op ? ' · ' + (r.u.op === 'ugw' ? 'UGW' : 'VINI') : ''}</div>
                       <div className="text-xs text-slate-400 mt-1 whitespace-normal">{porque(r, view.cfg)}</div>
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">

@@ -58,7 +58,7 @@ export function makeDemo(today = todayISO()) {
       gasto.push({ anuncio: id, dia, conta, gasto: g, gasto_brl: Math.round(g * fx * 100) / 100 })
       const esperado = (g * fx * roas * mult) / TICKET[conta]
       const n = Math.max(0, Math.round(esperado + (rand() - 0.5) * 1.6))
-      if (n) vendas.push({ anuncio: id, dia, vendas: n, faturamento: Math.round(n * TICKET[conta] * (0.95 + rand() * 0.1) * 100) / 100, mx: false, produtos: { 'Produto (exemplo)': n }, conexoes: { 'Número 1 (exemplo)': n } })
+      if (n) vendas.push({ anuncio: id, dia, vendas: n, faturamento: Math.round(n * TICKET[conta] * (0.95 + rand() * 0.1) * 100) / 100, mx: conta === 'D6', produtos: { 'Produto (exemplo)': n }, conexoes: { 'Número 1 (exemplo)': n } })
     }
   })
   const log = [{ entidade: 'DC3', nivel: 'campaign', em: new Date(Date.now() - 50 * 60000).toISOString(), de: 25, para: 30, moeda: 'USD', app: 'Ads Manager', nome: CAMPS[2][2], diario: true }]

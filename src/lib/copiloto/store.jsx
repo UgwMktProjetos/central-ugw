@@ -89,7 +89,10 @@ export function CopilotoProvider({ children }) {
   // período das telas (Hoje, Ontem, Últimos 7 Dias, Personalizado); a recomendação usa sempre a janela das Regras
   const [periodo, setPeriodoSt] = useState(() => { try { return JSON.parse(localStorage.getItem('ugw-copiloto-periodo') || 'null') || { key: '7d' } } catch { return { key: '7d' } } })
   const setPeriodo = useCallback((p) => { setPeriodoSt(p); try { localStorage.setItem('ugw-copiloto-periodo', JSON.stringify(p)) } catch { /* ok */ } }, [])
-  const view = useMemo(() => (model ? filterByAccounts(model, contasTela) : null), [model, contasTela])
+  // operação: Vini (vendas na Leona 1) ou UGW (vendas na Leona 2)
+  const [operacao, setOperacaoSt] = useState(() => { try { return localStorage.getItem('ugw-copiloto-operacao') || 'todas' } catch { return 'todas' } })
+  const setOperacao = useCallback((o) => { setOperacaoSt(o); try { localStorage.setItem('ugw-copiloto-operacao', o) } catch { /* ok */ } }, [])
+  const view = useMemo(() => (model ? filterByAccounts(model, contasTela, operacao) : null), [model, contasTela, operacao])
 
   const salvarRegras = useCallback(async (valores) => {
     if (previa) {
@@ -126,7 +129,7 @@ export function CopilotoProvider({ children }) {
 
   const value = useMemo(() => ({
     allowed, previa, erro, model, view, cfg, cfgSaved, salvarRegras, usarConta, atualizar, atualizando, reload,
-    contasTela, setContasTela, periodo, setPeriodo, sync: raw?.sync ?? null, contas: raw?.contas ?? [],
-  }), [allowed, previa, erro, model, view, cfg, cfgSaved, salvarRegras, usarConta, atualizar, atualizando, reload, contasTela, periodo, setPeriodo, raw])
+    contasTela, setContasTela, operacao, setOperacao, periodo, setPeriodo, sync: raw?.sync ?? null, contas: raw?.contas ?? [],
+  }), [allowed, previa, erro, model, view, cfg, cfgSaved, salvarRegras, usarConta, atualizar, atualizando, reload, contasTela, operacao, setOperacao, periodo, setPeriodo, raw])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

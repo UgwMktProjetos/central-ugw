@@ -8,11 +8,11 @@ import { Carregando, nf, SemAcesso } from './comum'
 const EXTRAS = [
   { group: 'Metas por Produto', key: 'roiBom', label: 'ROI que Ainda Conta como Dia Bom', unit: 'x', min: 0, max: 20, step: 0.1,
     help: 'Dia com custo por compra acima do "bom" (mas até o empate) conta como BOM se o retorno do dia for pelo menos este. 0 desliga.' },
-  { group: 'México', key: 'mxTicket', label: 'Ticket Real da Venda no México', unit: 'MXN', min: 1, max: 100000, step: 1,
-    help: 'A Leona do México registra 100 MXN; o ticket real é este. Cada venda conta este valor convertido para reais.' },
-  { group: 'México', key: 'mxFxBrl', label: 'Peso Mexicano em Reais', unit: 'R$', min: 0.01, max: 10, step: 0.005,
+  { group: 'Câmbio', key: 'mxTicket', label: 'Ticket Real da Venda em Peso Mexicano', unit: 'MXN', min: 1, max: 100000, step: 1,
+    help: 'Só vale para venda registrada em peso mexicano (MXN) na Leona: cada uma conta este valor convertido para reais. Venda em reais entra pelo valor real.' },
+  { group: 'Câmbio', key: 'mxFxBrl', label: 'Peso Mexicano em Reais', unit: 'R$', min: 0.01, max: 10, step: 0.005,
     help: 'Quanto vale 1 MXN em reais.' },
-  { group: 'México', key: 'fxUsdBrl', label: 'Dólar Reserva', unit: 'R$', min: 1, max: 20, step: 0.01,
+  { group: 'Câmbio', key: 'fxUsdBrl', label: 'Dólar Reserva', unit: 'R$', min: 1, max: 20, step: 0.01,
     help: 'Usado só se a cotação do dia não puder ser lida.' },
 ]
 const GRUPOS = ['Geral', 'Pausar', 'Escalar', 'Testar']
@@ -100,8 +100,8 @@ export default function CopilotoRegras() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
-          <SectionTitle>México</SectionTitle>
-          {porGrupo('México', EXTRAS).map((f) => <Campo key={f.key} f={f} v={rascunho[f.key]} onChange={(v) => set(f.key, v)} />)}
+          <SectionTitle>Câmbio</SectionTitle>
+          {porGrupo('Câmbio', EXTRAS).map((f) => <Campo key={f.key} f={f} v={rascunho[f.key]} onChange={(v) => set(f.key, v)} />)}
           {sync?.detalhes?.fx && <p className="text-[11px] text-slate-500 mt-2">Cotação do dólar lida na última atualização: R$ {nf(sync.detalhes.fx, 4)}.</p>}
         </Card>
         <Card className="p-4">

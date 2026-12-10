@@ -65,7 +65,7 @@ create table if not exists public.cop_gasto (
 );
 create index if not exists cop_gasto_dia on public.cop_gasto (dia);
 
--- vendas da Leona por anúncio e por dia (faturamento em reais). mx = veio da Leona2 (México / conta 6)
+-- vendas da Leona por anúncio e por dia (faturamento em reais). mx = veio da Leona 2 (operação UGW); false = Leona 1 (operação Vini)
 create table if not exists public.cop_vendas (
   anuncio     text not null,
   dia         date not null,
