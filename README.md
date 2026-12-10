@@ -6,6 +6,8 @@ React + Tailwind (Vite) no front · Supabase (banco, login por link mágico, tem
 
 ---
 
+> **Copiloto de Anúncios:** a área Anúncios (gasto da Meta + vendas da Leona, com recomendações) é ligada pelo passo a passo em [COMO-LIGAR-COPILOTO.md](COMO-LIGAR-COPILOTO.md).
+
 ## 1. Testar agora (modo demonstração)
 
 Sem configurar nada, o app abre em **modo demo**: dados de exemplo salvos só no navegador.
