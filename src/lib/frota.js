@@ -34,7 +34,9 @@ export const APP = [{ value: 'business', label: 'WhatsApp Business' }, { value: 
 export const labelDe = (lista, v) => lista.find((o) => o.value === (v ?? ''))?.label ?? (v || '—')
 
 /** Perfil com WhatsApp conectado na Leona: NUNCA abrir o WhatsApp dele (regra do Vinícius) */
-export const naLeona = (perfil, chip) => !!perfil.leona || (chip?.status === 'ativo' && chip.platform !== 'Chip Flow')
+// Com chip ligado, quem manda é a tabela geral (Todos os Números): situação e plataforma do chip.
+// Sem chip, vale a marcação feita no perfil.
+export const naLeona = (perfil, chip) => (chip ? chip.status === 'ativo' && chip.platform !== 'Chip Flow' : !!perfil.leona)
 
 /** Situação de reconexão de um perfil: o que fazer e com que urgência (nivel 2 = agora, 1 = em breve, 0 = ok) */
 export function alertaPerfil(perfil, chip) {
