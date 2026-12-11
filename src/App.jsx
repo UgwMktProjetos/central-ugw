@@ -27,6 +27,7 @@ import PostitsView from './views/PostitsView'
 import RotinasView from './views/RotinasView'
 import TestesConexaoView from './views/TestesConexaoView'
 import FrotaView from './views/FrotaView'
+import { useFrota } from './lib/frota'
 import { TestesProvider } from './lib/testes'
 import { FinanceProvider, useFinance } from './lib/finance'
 import { usePref } from './lib/prefs'
@@ -265,6 +266,7 @@ function Shell() {
   const emailsNaoLidas = em?.mensagens.filter((m) => !m.lido).length ?? 0
   const { naoVistos: errosNovos } = useLeonaErros()
   const { minhasHoje } = useAgenda()
+  const frotaDif = useFrota().frota?.divergencias.filter((d) => !d.leve).length || 0
   const hojeStr = new Date().toDateString()
   const quedasHoje = data.events.filter((e) => e.type === 'disconnected' && (!e.platform || e.platform === 'Leona') && new Date(e.created_at).toDateString() === hojeStr).length
   const flows = useFlows()
@@ -307,7 +309,7 @@ function Shell() {
   const nStatus = ['restricao', 'em_analise', 'desconectado', DISCARDED.key].reduce((t, k) => t + (derived.byStatus[k]?.length ?? 0), 0)
   const mobileNav = daArea.filter((n) => n.prim).slice(0, 4)
   const mobileMais = daArea.filter((n) => !mobileNav.includes(n))
-  const badge = { quedas: quedasHoje, agenda: minhasHoje, erros: errosNovos, emails: emailsNaoLidas, chips: urgent }
+  const badge = { quedas: quedasHoje, agenda: minhasHoje, erros: errosNovos, emails: emailsNaoLidas, chips: urgent, frota: frotaDif }
 
   return (
     <div className="min-h-dvh lg:pl-64">
@@ -330,7 +332,7 @@ function Shell() {
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
         <SideItem active={route.view === 'numeros'} onClick={() => nav('numeros')} icon="▤" label="Todos os Números" />
-        <SideItem active={route.view === 'frota'} onClick={() => nav('frota')} icon="▯" label="Frota de Aparelhos" />
+        <SideItem active={route.view === 'frota'} onClick={() => nav('frota')} icon="▯" label="Frota de Aparelhos" count={frotaDif || null} hot hotCls="bg-amber-400 text-black" />
         <div className="text-[10px] uppercase tracking-wider text-slate-500 px-3 mt-3 mb-1">Plataformas</div>
         {/* Leona (com Descanso e Caídos nas abas de cima), ChipFlow (Aquecendo, Quebra Galho, Chips Fortes) e Status */}
         <SideItem active={grupo === 'leona'} onClick={() => goStatus('ativo')}

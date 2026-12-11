@@ -73,7 +73,7 @@ function makeRemote() {
       return { aparelhos, perfis }
     },
     subscribe(fn) {
-      const ch = supabase.channel('frota-realtime')
+      const ch = supabase.channel('frota-realtime-' + Math.random().toString(36).slice(2))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'aparelhos' }, fn)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'aparelho_perfis' }, fn)
       ch.subscribe()
@@ -123,6 +123,58 @@ function makeLocal() {
     },
     chave: async () => null,
   }
+}
+
+/** Mesma regra do banco (frota_perfil_do_chip, script 62): para qual perfil do aparelho a Conta WB do chip aponta */
+export function perfilDoChip(perfis, conta) {
+  const t = String(conta ?? '').trim().toLowerCase()
+  const n = String(conta ?? '').replace(/\D/g, '').replace(/^0+/, '')
+  const dig = (s) => String(s ?? '').replace(/\D/g, '').replace(/^0+/, '')
+  if (!t) return perfis.length === 1 ? perfis[0] : null
+  if (n && n.length <= 3) {
+    const r = perfis.find((p) => dig(p.nome) === n)
+    if (r) return r
+    return perfis.some((p) => /\d/.test(p.nome ?? '')) ? null : perfis[Number(n) - 1] ?? null
+  }
+  if (/maleta|trabalho/.test(t)) return perfis.find((p) => p.tipo === 'trabalho') ?? null
+  if (/propriet|dono|principal|business/.test(t) || /^w\.?\s*b\.?$/.test(t)) return perfis.find((p) => p.tipo === 'principal') ?? null
+  return null
+}
+
+/** Onde a Frota e a tabela geral (Todos os Números, que é quem manda) não batem */
+function divergenciasDe(aparelhos) {
+  const nome = (c) => c.nickname || c.number || 'Chip'
+  const conta = (c) => (c.wa_account ?? '').trim()
+  const out = []
+  for (const a of aparelhos) {
+    for (const p of a.perfis) {
+      const c = p.chip
+      if (!c) continue
+      if (c.status === 'perdido') out.push({ id: 'pd' + p.id, aparelho: a, perfil: p, chip: c, texto: `${nome(c)} está como Perdido na tabela, mas continua no perfil ${p.nome} do ${a.modelo}.` })
+      else if (c.celular !== a.codigo) out.push({ id: 'cel' + p.id, aparelho: a, perfil: p, chip: c, texto: `Na Frota, ${nome(c)} está no ${a.modelo} (${p.nome}), mas na tabela o Celular dele é ${c.celular || 'vazio'}.` })
+      else if (!conta(c) && a.perfis.length > 1) out.push({ id: 'cv' + p.id, aparelho: a, perfil: p, chip: c, leve: true, texto: `${nome(c)} está no perfil ${p.nome} do ${a.modelo}, mas a Conta WB dele está vazia na tabela.` })
+      else if (conta(c) && perfilDoChip(a.perfis, c.wa_account)?.id !== p.id) out.push({ id: 'cw' + p.id, aparelho: a, perfil: p, chip: c, texto: `Na Frota, ${nome(c)} está no perfil ${p.nome} do ${a.modelo}, mas a Conta WB dele na tabela é "${conta(c)}".` })
+    }
+    for (const c of a.soltos) {
+      const alvo = perfilDoChip(a.perfis, c.wa_account)
+      const texto = !alvo
+        ? (conta(c)
+          ? `Na tabela, ${nome(c)} está no ${a.modelo} com Conta WB "${conta(c)}", que não bate com nenhum perfil desse aparelho.`
+          : `Na tabela, ${nome(c)} está no ${a.modelo}, mas sem Conta WB: não dá para saber em qual perfil.`)
+        : alvo.chip
+          ? `Na tabela, ${nome(c)} é o ${alvo.nome} do ${a.modelo}, mas na Frota esse perfil está com ${nome(alvo.chip)}.`
+          : `Na tabela, ${nome(c)} é o ${alvo.nome} do ${a.modelo}, mas na Frota o perfil está vazio.`
+      out.push({ id: 'sl' + c.id, aparelho: a, perfil: alvo, chip: c, texto })
+    }
+  }
+  // o mesmo chip ligado em dois perfis
+  const vistos = new Map()
+  for (const a of aparelhos) for (const p of a.perfis) if (p.chip) {
+    const antes = vistos.get(p.chip.id)
+    if (antes) out.push({ id: 'dup' + p.id, aparelho: a, perfil: p, chip: p.chip, texto: `${nome(p.chip)} aparece em dois perfis: ${antes.a.modelo} (${antes.p.nome}) e ${a.modelo} (${p.nome}).` })
+    else vistos.set(p.chip.id, { a, p })
+  }
+  return out.sort((x, y) => (x.leve ? 1 : 0) - (y.leve ? 1 : 0))
 }
 
 /** Dados da frota com os chips da Central já cruzados */
@@ -184,6 +236,7 @@ export function useFrota() {
       reconectar: perfis.filter((p) => p.alerta?.nivel >= 1).sort((x, y) => y.alerta.nivel - x.alerta.nivel),
       naLeona: perfis.filter((p) => p.leonaAtivo),
       codigos: new Set(bruto.aparelhos.map((a) => a.codigo)),
+      divergencias: divergenciasDe(aparelhos),
     }
   }, [bruto, data.chips])
 
