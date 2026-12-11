@@ -6,6 +6,7 @@ import { useFlows } from '../components/flows'
 import { Badge, Button, Card, Empty, Field, Input, Modal, Select, StatusPill, Textarea, Toggle } from '../components/ui'
 import { APP, DIAS_AVISO, DIAS_LIMITE, labelDe, ROOT, SITUACAO, TIPO, useFrota } from '../lib/frota'
 import { supabase } from '../lib/backendSupabase'
+import { baseStatus } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { cx, fmtAgo, fmtDateTime, fmtPhone } from '../lib/utils'
 
@@ -158,7 +159,7 @@ function Aparelho({ a, perfis, filtrando, onEditar, onPerfil, act }) {
                 {p.chip ? <>{chipNome(p.chip)} · <span className="font-mono">{fmtPhone(p.chip.number)}</span></> : p.registrado ? 'Registrado, sem chip ligado na Central' : 'Sem chip'}
               </div>
             </button>
-            {p.chip && <button onClick={() => flows.openDetail(p.chip)} title="Abrir a ficha do chip"><StatusPill status={p.chip.status} /></button>}
+            {p.chip && <button onClick={() => flows.openDetail(p.chip)} title="Abrir a ficha do chip"><StatusPill status={baseStatus(p.chip)} /></button>}
             {p.chip && !p.leonaAtivo && <Button size="sm" className="!min-h-[28px] !px-2" title="Anotar que o WhatsApp deste perfil foi usado agora" onClick={() => act.abriAgora(p)}>Usei</Button>}
           </div>
         ))}
