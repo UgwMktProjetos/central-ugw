@@ -71,6 +71,24 @@ export default function FrotaView() {
         </Card>
       )}
 
+      {/* Frota diferente da tabela geral */}
+      {frota.divergencias.length > 0 && (
+        <Card className="p-3 ring-amber-400/30">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 className="text-sm font-semibold text-amber-200">≠ Frota Diferente da Tabela ({frota.divergencias.length})</h3>
+            <span className="text-[11px] text-slate-500">Quem manda é a tabela Todos os Números: acerte lá o Celular e a Conta WB do chip, e a Frota acompanha sozinha.</span>
+          </div>
+          <div className="divide-y divide-white/5">
+            {frota.divergencias.map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
+                <Badge tone={d.leve ? 'slate' : 'amber'}>{d.aparelho.modelo}</Badge>
+                <span className={cx('flex-1 min-w-[14rem]', d.leve ? 'text-slate-400' : 'text-slate-200')}>{d.texto}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* filtros */}
       <div className="flex flex-wrap items-center gap-2">
         {[['todos', 'Todos'], ['reconectar', 'Precisa Reconectar'], ['leona', 'Na Leona: Não Abrir'], ['semchip', 'Sem Chip']].map(([k, l]) => (
