@@ -125,7 +125,7 @@ export const APARELHOS = [
   { value: 'e20', label: 'Moto e20', whats: 1, info: 'Android Go · 1 (ou 2 com WhatsApp comum + Business)' },
   { value: 'G7P', label: 'Moto G7 Play', whats: 4, info: '4 perfis WB1–WB4 configurados' },
   { value: 'A05s', label: 'Galaxy A05s', whats: 3, info: 'app + Dual Messenger + Espaço Privado' },
-  { value: 'A02', label: 'Galaxy A02', whats: 1, info: 'sem Dual Messenger / Pasta Segura' },
+  { value: 'A02', label: 'Galaxy A02', whats: 2, info: 'Business + perfil de trabalho (Business)' },
   { value: 'A10', label: 'Galaxy A10', whats: 2, info: 'Business + perfil de trabalho (Business) · RAM apertada' },
   { value: 'A30', label: 'Galaxy A30', whats: 2, info: 'principal + perfil de trabalho' },
   { value: 'A32', label: 'Galaxy A32', whats: 2, info: 'principal + perfil de trabalho' },
