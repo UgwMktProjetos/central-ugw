@@ -1,4 +1,4 @@
--- 59: Frota de Aparelhos sincronizada com a tabela de chips (11/12/2026).
+-- 60: Frota de Aparelhos sincronizada com a tabela de chips (11/12/2026).
 -- Antes, a Frota só ligava os chips aos perfis uma vez (no script 52). Chip marcado depois na tabela
 -- (Celular + Conta WB) não aparecia no perfil. Agora vale nos dois sentidos, sempre:
 --   • Tabela → Frota: ao mudar o Celular, a Conta WB ou a situação de um chip, ele entra no perfil certo.
