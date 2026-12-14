@@ -6,7 +6,7 @@ import { Button, Card, Input, Select, StatusPill, StrongTag } from '../component
 import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
-import { emailDoChip, useEmails } from '../lib/emails'
+import { emailDoChip, numeroDoChip, useEmails } from '../lib/emails'
 import { cx, daysSince, digits, downloadFile, fmtDate, fmtDateTime, fmtPhone, toCSV, todayISO } from '../lib/utils'
 
 // campo em branco de número que entrou sozinho (Leona / Chip Flow): sinaliza para preencher
@@ -81,10 +81,19 @@ export default function NumbersView() {
   }, [data.events])
 
 
+  // Reposição: chip perdido que já tem outro chip ativo com o mesmo número (TIM 15 novo no lugar do TIM 15 perdido)
+  const reposicao = useMemo(() => {
+    const vivos = new Set(data.chips.filter((c) => c.status !== 'perdido').map(numeroDoChip).filter((n) => n != null))
+    const substituidos = new Set(), faltam = []
+    for (const c of data.chips) if (c.status === 'perdido') { const n = numeroDoChip(c); if (n != null && vivos.has(n)) substituidos.add(c.id); else faltam.push(c) }
+    faltam.sort((a, b) => (numeroDoChip(a) ?? 9999) - (numeroDoChip(b) ?? 9999))
+    return { substituidos, faltam }
+  }, [data.chips])
+
   const rows = useMemo(() => {
     const dq = digits(q); const lq = q.toLowerCase()
     const list = data.chips
-      .filter((c) => (!status || inStatus(c, status)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
+      .filter((c) => (status ? inStatus(c, status) : !reposicao.substituidos.has(c.id)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
         && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho))
         && (!comEmail || !filtroEmail || (filtroEmail === 'ok' ? !!c.email_cadastrado_em : !c.email_cadastrado_em && !!emailDe[c.id] && c.status !== 'perdido')))
       .filter((c) => !q || (dq && digits(c.number).includes(dq)) || [c.nickname, c.offer, c.device, c.carrier, c.connection_ref, c.notes, c.caracteristicas, c.running_on, c.wa_account, sourceOf(c)]
@@ -126,7 +135,7 @@ export default function NumbersView() {
       // empate (mesmo chip): desempata pelo telefone
       return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.c.number.localeCompare(b.c.number)
     })
-  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe])
+  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe, reposicao])
 
   const totals = useMemo(() => {
     const t = { n: rows.length, cost: 0, drops: 0, byStatus: {} }
@@ -242,6 +251,15 @@ export default function NumbersView() {
         })}
       </div>
 
+      {/* Reposição: chips perdidos que ainda não ganharam um chip novo com o mesmo número */}
+      {!status && reposicao.faltam.length > 0 && (
+        <div className="rounded-xl bg-red-500/10 ring-1 ring-red-500/40 px-4 py-2.5 text-sm text-red-100 flex flex-wrap items-center gap-2">
+          <b>🚨 Repor {reposicao.faltam.length === 1 ? '1 Chip' : `${reposicao.faltam.length} Chips`}:</b>
+          <span className="flex-1 min-w-[14rem]">{reposicao.faltam.map((c) => c.nickname || fmtPhone(c.number)).join(', ')}. Estão em Reposição e ainda não têm um chip novo com o mesmo número.</span>
+          <Button size="sm" onClick={() => setStatus('perdido')}>Ver Reposição</Button>
+        </div>
+      )}
+
       {/* filtros */}
       <div className="flex flex-wrap gap-2">
         <Input className="flex-1 min-w-[240px]" placeholder="🔎 Buscar número, chip, conta, problema, característica…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -307,7 +325,7 @@ export default function NumbersView() {
           </table>
         </div>
       </Card>
-      <p className="text-[11px] text-slate-500">Toque numa linha para abrir a ficha completa. Clique no título de uma coluna para ordenar. Chips em Reposição (banidos) aparecem esmaecidos.</p>
+      <p className="text-[11px] text-slate-500">Toque numa linha para abrir a ficha completa. Clique no título de uma coluna para ordenar. Chips em Reposição que já ganharam um chip novo com o mesmo número só aparecem no filtro Reposição; os que faltam repor aparecem esmaecidos.</p>
     </div>
   )
 }
