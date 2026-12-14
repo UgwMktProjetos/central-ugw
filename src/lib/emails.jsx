@@ -148,6 +148,18 @@ function makeLocal() {
 const Ctx = createContext(null)
 export const useEmails = () => useContext(Ctx)
 
+/** número do chip pelo nome ("TIM 07 - 1683" → 7, "CHIP 115" → 115) */
+export const numeroDoChip = (chip) => { const m = String(chip?.nickname ?? '').match(/(?:TIM|CHIP|CEL|VIVO|CLARO|OI)\s*0*(\d{1,4})/i); return m ? Number(m[1]) : null }
+/** E-mail planejado do chip: a caixa ligada direto a ele, ou a caixa cuja faixa (ex.: Chips 1–10) inclui o número dele */
+export function emailDoChip(caixas, chip) {
+  const ativas = (caixas ?? []).filter((c) => !c.arquivado)
+  const direto = ativas.find((c) => c.chip_id === chip?.id)
+  if (direto) return direto
+  const n = numeroDoChip(chip)
+  if (n == null) return null
+  return ativas.find((c) => c.faixa_de != null && n >= c.faixa_de && n <= (c.faixa_ate ?? c.faixa_de)) ?? null
+}
+
 /** quem pode ver os e-mails (o banco confere de novo com is_emails()) */
 export function emailsAccess(me) {
   if (IS_DEMO || !supabase) return true
