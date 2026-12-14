@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './backendSupabase'
 import { IS_DEMO } from './store'
+import { aCadaComAbaVisivel } from './aoVivo'
 
 const BASE = (import.meta.env.VITE_SUPABASE_URL || 'https://nbqyfxbadjmxjxwjxnud.supabase.co').replace(/\/$/, '')
 export const PING_URL = BASE + '/functions/v1/rotina-ping'
@@ -139,8 +140,8 @@ export function useRotinas() {
     const ch = supabase.channel('rotinas-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rotinas' }, () => { clearTimeout(t); t = setTimeout(reload, 400) })
       .subscribe()
-    const iv = setInterval(reload, 60_000)
-    return () => { supabase.removeChannel(ch); clearInterval(iv); clearTimeout(t) }
+    const parar = aCadaComAbaVisivel(reload, 2 * 60_000) // só com a aba na frente (gasta menos do Supabase)
+    return () => { supabase.removeChannel(ch); parar(); clearTimeout(t) }
   }, [remoto, reload])
 
   const salvar = useCallback(async (chave, patch) => {
