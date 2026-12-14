@@ -6,6 +6,7 @@ import { Button, Card, Input, Select, StatusPill, StrongTag } from '../component
 import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
+import { emailDoChip, useEmails } from '../lib/emails'
 import { cx, daysSince, digits, downloadFile, fmtDate, fmtDateTime, fmtPhone, toCSV, todayISO } from '../lib/utils'
 
 // campo em branco de número que entrou sozinho (Leona / Chip Flow): sinaliza para preencher
@@ -34,6 +35,9 @@ const WHATS_OPTS = [{ value: '', label: '—' }, { value: 'sim', label: '✅ Atu
 const whatsValue = (c) => (c.whats_atualizado === true ? 'sim' : c.whats_atualizado === false ? 'nao' : '')
 const whatsLabel = (c) => (c.whats_atualizado === true ? 'Atualizado' : c.whats_atualizado === false ? 'Desatualizado' : '')
 
+// E-mail planejado (aba E-mails) e se já foi cadastrado no WhatsApp do chip
+const EMAIL_FILTROS = [{ value: '', label: 'E-mail: Todos' }, { value: 'falta', label: 'E-mail: Falta Cadastrar' }, { value: 'ok', label: 'E-mail: Cadastrado' }]
+
 const inPlatform = (c, p) => !p || (p === 'leona' ? c.status === 'ativo' : isWarming(c))
 
 export default function NumbersView() {
@@ -54,6 +58,14 @@ export default function NumbersView() {
   const [importing, setImporting] = useState(false)
   const [hidden, setHidden] = usePref('numeros.colunas', loadHidden)
   const [colsOpen, setColsOpen] = useState(false)
+  const emails = useEmails()
+  const comEmail = !!(emails?.allowed && emails.em)
+  const [filtroEmail, setFiltroEmail] = usePref('numeros.email', '')
+  const emailDe = useMemo(() => {
+    const m = {}
+    if (comEmail) for (const c of data.chips) m[c.id] = emailDoChip(emails.em.caixas, c)
+    return m
+  }, [comEmail, emails, data.chips])
   const toggleCol = (k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]))
 
   // estatísticas por chip a partir do histórico
@@ -73,7 +85,8 @@ export default function NumbersView() {
     const dq = digits(q); const lq = q.toLowerCase()
     const list = data.chips
       .filter((c) => (!status || inStatus(c, status)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
-        && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho)))
+        && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho))
+        && (!comEmail || !filtroEmail || (filtroEmail === 'ok' ? !!c.email_cadastrado_em : !c.email_cadastrado_em && !!emailDe[c.id] && c.status !== 'perdido')))
       .filter((c) => !q || (dq && digits(c.number).includes(dq)) || [c.nickname, c.offer, c.device, c.carrier, c.connection_ref, c.notes, c.caracteristicas, c.running_on, c.wa_account, sourceOf(c)]
         .some((v) => (v ?? '').toLowerCase().includes(lq)))
       .map((c) => ({
@@ -106,13 +119,14 @@ export default function NumbersView() {
       assignee: (r) => derived.memberName(r.c.assignee_id),
       notes: (r) => (r.c.notes || '~').toLowerCase(),
       caracteristicas: (r) => (r.c.caracteristicas || '~').toLowerCase(),
+      email: (r) => (r.c.email_cadastrado_em ? '1' : emailDe[r.c.id] ? '0' : '2') + (emailDe[r.c.id]?.endereco ?? ''),
     }[sort.key] ?? ((r) => r.c.number) // ordem salva de uma coluna que não existe mais
     return list.sort((a, b) => {
       const x = get(a), y = get(b)
       // empate (mesmo chip): desempata pelo telefone
       return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.c.number.localeCompare(b.c.number)
     })
-  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived])
+  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe])
 
   const totals = useMemo(() => {
     const t = { n: rows.length, cost: 0, drops: 0, byStatus: {} }
@@ -147,6 +161,22 @@ export default function NumbersView() {
         </select>
       ),
     },
+    comEmail && {
+      key: 'email', label: 'E-mail', render: (r) => {
+        const cx0 = emailDe[r.c.id], ok = !!r.c.email_cadastrado_em
+        if (!cx0 && !ok) return <span className="text-slate-600">—</span>
+        return (
+          <span className="inline-flex items-center gap-1.5">
+            <button onClick={(e) => { e.stopPropagation(); actions.updateChip(r.c.id, { email_cadastrado_em: ok ? null : new Date().toISOString() }, ok ? 'E-mail marcado como Falta Cadastrar' : 'E-mail marcado como Cadastrado') }}
+              title={ok ? `Cadastrado no WhatsApp em ${fmtDate(r.c.email_cadastrado_em)}. Clique para desmarcar.` : 'Clique quando cadastrar este e-mail no WhatsApp do chip'}
+              className={cx('rounded-lg px-1.5 py-0.5 text-xs ring-1', ok ? 'text-emerald-300 ring-emerald-500/30' : 'text-amber-300 ring-amber-500/40 hover:bg-amber-400/10')}>
+              {ok ? '✅ Cadastrado' : '⏳ Falta'}
+            </button>
+            {cx0 && <span className="text-xs text-slate-400 font-mono" title={cx0.endereco}>{cx0.endereco.split('@')[0]}</span>}
+          </span>
+        )
+      },
+    },
     { key: 'lastDrop', label: 'Última Queda', render: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '—') },
     { key: 'operation', label: 'Operação', render: (r) => sourceOf(r.c) || '—' },
     { key: 'drops', label: 'Quedas', num: true, render: (r) => r.st.drops },
@@ -154,7 +184,7 @@ export default function NumbersView() {
     { key: 'assignee', label: 'Responsável', render: (r) => derived.memberName(r.c.assignee_id) || '—' },
     { key: 'notes', label: 'Problemas', render: (r) => <span className="block max-w-[340px] 2xl:max-w-[560px] truncate text-slate-400" title={r.c.notes}>{r.c.notes || '—'}</span> },
     { key: 'caracteristicas', label: 'Características', render: (r) => <span className="block max-w-[340px] 2xl:max-w-[560px] truncate text-slate-400" title={r.c.caracteristicas}>{r.c.caracteristicas || '—'}</span> },
-  ]
+  ].filter(Boolean)
   // "Número" fica sempre visível (é a coluna fixa da esquerda)
   const COLS = ALL_COLS.filter((c) => c.key === 'number' || !hidden.includes(c.key))
 
@@ -166,6 +196,7 @@ export default function NumbersView() {
       { label: 'Celular', get: (r) => r.c.celular || '' },
       { label: 'Conta WB', get: (r) => r.c.wa_account },
       { label: 'WhatsApp', get: (r) => whatsLabel(r.c) },
+      ...(comEmail ? [{ label: 'E-mail', get: (r) => emailDe[r.c.id]?.endereco ?? '' }, { label: 'E-mail Cadastrado', get: (r) => (r.c.email_cadastrado_em ? 'Sim' : emailDe[r.c.id] ? 'Falta' : '') }] : []),
       { label: 'Última Queda', get: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '') },
       { label: 'Problemas', get: (r) => r.c.notes },
       { label: 'Características', get: (r) => r.c.caracteristicas },
@@ -219,6 +250,7 @@ export default function NumbersView() {
         <Select className="!w-auto min-w-[170px] flex-1 sm:flex-none" value={platform} onChange={(e) => { setPlatform(e.target.value); setSub('') }} options={PLATFORMS} />
         {platform ? <Select className="!w-auto min-w-[190px] flex-1 sm:flex-none" value={sub} onChange={(e) => setSub(e.target.value)} options={SUBFILTERS[platform].map(({ value, label }) => ({ value, label }))} />
           : null}
+        {comEmail && <Select className="!w-auto min-w-[190px] flex-1 sm:flex-none" value={filtroEmail} onChange={(e) => setFiltroEmail(e.target.value)} options={EMAIL_FILTROS} />}
         <Button variant="primary" onClick={() => flows.openForm()}>+ Adicionar Número</Button>
         <Button onClick={() => setImporting(true)}>↑ Importar Planilha</Button>
         <Button onClick={exportCSV} disabled={!rows.length}>↓ Exportar Planilha</Button>

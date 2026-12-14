@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../components/ChipTimer'
 import { Badge, Button, Card, Empty, Input, Modal } from '../components/ui'
-import { limparLocal, nomeAleatorio, PLATAFORMAS, useEmails } from '../lib/emails'
+import { limparLocal, nomeAleatorio, numeroDoChip, PLATAFORMAS, useEmails } from '../lib/emails'
 import { useStore } from '../lib/store'
 import { byChipNumber, cx, digits, fmtAgo, fmtDateTime, fmtPhone } from '../lib/utils'
 
@@ -125,7 +125,7 @@ export default function EmailsView() {
             const chip = chipDe[c.chip_id]
             return (
               <CaixaItem key={c.id} ativo={sel === c.id} onClick={() => setSel(c.id)} titulo={c.endereco} mono nl={naoLidas(lista)} leona={noLeona(chip)}
-                sub={[chip && `📱 ${chip.nickname || fmtPhone(chip.number)}`, faixaTxt(c) && `📱 ${faixaTxt(c)}`, c.obs, lista[0] ? `última ${fmtAgo(lista[0].recebido_em)}` : 'nada recebido'].filter(Boolean).join(' · ')}
+                sub={[chip && `📱 ${chip.nickname || fmtPhone(chip.number)}`, faixaTxt(c) && `📱 ${faixaTxt(c)}`, cadastradosTxt(c, data.chips), c.obs, lista[0] ? `última ${fmtAgo(lista[0].recebido_em)}` : 'nada recebido'].filter(Boolean).join(' · ')}
                 onCopy={() => copiar(c.endereco, 'E-mail copiado')} />
             )
           })}
@@ -167,6 +167,14 @@ export const ENTRADA = 'mailugw.online'
 const GMAIL = /^(gmail|googlemail)\.com$/
 /** para onde o Gmail encaminha: mesmo nome antes do @, no domínio de entrada */
 export const encaminharPara = (c) => (c.dominio === ENTRADA ? null : c.endereco.split('@')[0] + '@' + ENTRADA)
+/** "✅ 3/10 no WhatsApp": quantos chips da faixa já têm o e-mail cadastrado no WhatsApp */
+function cadastradosTxt(c, chips) {
+  if (c.faixa_de == null) return null
+  const ate = c.faixa_ate ?? c.faixa_de
+  const daFaixa = chips.filter((x) => { const n = numeroDoChip(x); return n != null && n >= c.faixa_de && n <= ate && x.status !== 'perdido' })
+  if (!daFaixa.length) return null
+  return `✅ ${daFaixa.filter((x) => x.email_cadastrado_em).length}/${daFaixa.length} no WhatsApp`
+}
 /** "Chips 1–10" (faixa de chips que usam o e-mail) */
 export const faixaTxt = (c) => (c.faixa_de == null ? null : 'Chips ' + c.faixa_de + (c.faixa_ate != null && c.faixa_ate !== c.faixa_de ? '–' + c.faixa_ate : ''))
 const ordemChip = (c, chipDe) => { const n = numChip(chipDe[c.chip_id]); return n !== Infinity ? n : c.faixa_de ?? Infinity }
