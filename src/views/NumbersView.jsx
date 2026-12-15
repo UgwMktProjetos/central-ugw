@@ -36,6 +36,7 @@ const whatsValue = (c) => (c.whats_atualizado === true ? 'sim' : c.whats_atualiz
 const whatsLabel = (c) => (c.whats_atualizado === true ? 'Atualizado' : c.whats_atualizado === false ? 'Desatualizado' : '')
 
 // E-mail planejado (aba E-mails) e se já foi cadastrado no WhatsApp do chip
+const DUAS_FILTROS = [{ value: '', label: 'Duas Etapas: Todos' }, { value: 'falta', label: 'Duas Etapas: Falta Cadastrar' }, { value: 'ok', label: 'Duas Etapas: Cadastrado' }]
 const EMAIL_FILTROS = [{ value: '', label: 'E-mail: Todos' }, { value: 'falta', label: 'E-mail: Falta Cadastrar' }, { value: 'ok', label: 'E-mail: Cadastrado' }]
 
 const inPlatform = (c, p) => !p || (p === 'leona' ? c.status === 'ativo' : isWarming(c))
@@ -61,6 +62,7 @@ export default function NumbersView() {
   const emails = useEmails()
   const comEmail = !!(emails?.allowed && emails.em)
   const [filtroEmail, setFiltroEmail] = usePref('numeros.email', '')
+  const [filtroDuas, setFiltroDuas] = usePref('numeros.duasEtapas', '')
   const emailDe = useMemo(() => {
     const m = {}
     if (comEmail) for (const c of data.chips) m[c.id] = emailDoChip(emails.em.caixas, c)
@@ -95,7 +97,8 @@ export default function NumbersView() {
     const list = data.chips
       .filter((c) => (status ? inStatus(c, status) : !reposicao.substituidos.has(c.id)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
         && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho))
-        && (!comEmail || !filtroEmail || (filtroEmail === 'ok' ? !!c.email_cadastrado_em : !c.email_cadastrado_em && !!emailDe[c.id] && c.status !== 'perdido')))
+        && (!comEmail || !filtroEmail || (filtroEmail === 'ok' ? !!c.email_cadastrado_em : !c.email_cadastrado_em && !!emailDe[c.id] && c.status !== 'perdido'))
+        && (!filtroDuas || (filtroDuas === 'ok' ? !!c.duas_etapas_em : !c.duas_etapas_em && c.status !== 'perdido')))
       .filter((c) => !q || (dq && digits(c.number).includes(dq)) || [c.nickname, c.offer, c.device, c.carrier, c.connection_ref, c.notes, c.caracteristicas, c.running_on, c.wa_account, sourceOf(c)]
         .some((v) => (v ?? '').toLowerCase().includes(lq)))
       .map((c) => ({
@@ -128,6 +131,7 @@ export default function NumbersView() {
       assignee: (r) => derived.memberName(r.c.assignee_id),
       notes: (r) => (r.c.notes || '~').toLowerCase(),
       caracteristicas: (r) => (r.c.caracteristicas || '~').toLowerCase(),
+      duas: (r) => (r.c.duas_etapas_em ? '1' : '0'),
       email: (r) => (r.c.email_cadastrado_em ? '1' : emailDe[r.c.id] ? '0' : '2') + (emailDe[r.c.id]?.endereco ?? ''),
     }[sort.key] ?? ((r) => r.c.number) // ordem salva de uma coluna que não existe mais
     return list.sort((a, b) => {
@@ -135,7 +139,7 @@ export default function NumbersView() {
       // empate (mesmo chip): desempata pelo telefone
       return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.c.number.localeCompare(b.c.number)
     })
-  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe, reposicao])
+  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe, reposicao, filtroDuas])
 
   const totals = useMemo(() => {
     const t = { n: rows.length, cost: 0, drops: 0, byStatus: {} }
@@ -169,6 +173,18 @@ export default function NumbersView() {
           {WHATS_OPTS.map((o) => <option key={o.value} value={o.value} className="bg-[#1a1a1a] text-slate-200">{o.label}</option>)}
         </select>
       ),
+    },
+    {
+      key: 'duas', label: 'Duas Etapas', render: (r) => {
+        const ok = !!r.c.duas_etapas_em
+        return (
+          <button onClick={(e) => { e.stopPropagation(); actions.updateChip(r.c.id, { duas_etapas_em: ok ? null : new Date().toISOString() }, ok ? 'Duas Etapas marcada como Falta Cadastrar' : 'Duas Etapas marcada como Cadastrado') }}
+            title={ok ? `Duas etapas cadastrada em ${fmtDate(r.c.duas_etapas_em)}. Clique para desmarcar.` : 'Clique quando cadastrar a verificação em duas etapas no WhatsApp do chip'}
+            className={cx('rounded-lg px-1.5 py-0.5 text-xs ring-1', ok ? 'text-emerald-300 ring-emerald-500/30' : 'text-amber-300 ring-amber-500/40 hover:bg-amber-400/10')}>
+            {ok ? '✅ Cadastrado' : '⏳ Falta'}
+          </button>
+        )
+      },
     },
     comEmail && {
       key: 'email', label: 'E-mail', render: (r) => {
@@ -205,6 +221,7 @@ export default function NumbersView() {
       { label: 'Celular', get: (r) => r.c.celular || '' },
       { label: 'Conta WB', get: (r) => r.c.wa_account },
       { label: 'WhatsApp', get: (r) => whatsLabel(r.c) },
+      { label: 'Duas Etapas', get: (r) => (r.c.duas_etapas_em ? 'Sim' : 'Falta') },
       ...(comEmail ? [{ label: 'E-mail', get: (r) => emailDe[r.c.id]?.endereco ?? '' }, { label: 'E-mail Cadastrado', get: (r) => (r.c.email_cadastrado_em ? 'Sim' : emailDe[r.c.id] ? 'Falta' : '') }] : []),
       { label: 'Última Queda', get: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '') },
       { label: 'Problemas', get: (r) => r.c.notes },
@@ -268,6 +285,7 @@ export default function NumbersView() {
         <Select className="!w-auto min-w-[170px] flex-1 sm:flex-none" value={platform} onChange={(e) => { setPlatform(e.target.value); setSub('') }} options={PLATFORMS} />
         {platform ? <Select className="!w-auto min-w-[190px] flex-1 sm:flex-none" value={sub} onChange={(e) => setSub(e.target.value)} options={SUBFILTERS[platform].map(({ value, label }) => ({ value, label }))} />
           : null}
+        <Select className="!w-auto min-w-[200px] flex-1 sm:flex-none" value={filtroDuas} onChange={(e) => setFiltroDuas(e.target.value)} options={DUAS_FILTROS} />
         {comEmail && <Select className="!w-auto min-w-[190px] flex-1 sm:flex-none" value={filtroEmail} onChange={(e) => setFiltroEmail(e.target.value)} options={EMAIL_FILTROS} />}
         <Button variant="primary" onClick={() => flows.openForm()}>+ Adicionar Número</Button>
         <Button onClick={() => setImporting(true)}>↑ Importar Planilha</Button>
