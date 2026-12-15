@@ -129,7 +129,7 @@ export const APARELHOS = [
   { value: 'A10', label: 'Galaxy A10', whats: 2, info: 'Business + perfil de trabalho (Business) · RAM apertada' },
   { value: 'A30', label: 'Galaxy A30', whats: 2, info: 'principal + perfil de trabalho' },
   { value: 'A32', label: 'Galaxy A32', whats: 2, info: 'principal + perfil de trabalho' },
-  { value: 'RN8', label: 'Redmi Note 8', whats: 4, info: '4 perfis WB1–WB4 · até 8–12 com Apps Duplos' },
+  { value: 'RN8', label: 'Redmi Note 8', whats: 1, info: '1 conta de WhatsApp Business' },
   { value: 'J2C', label: 'Galaxy J2 Core', whats: 1, info: 'Android Go · 1 WhatsApp' },
 ]
 export const CELULARES = ['A', 'B', 'C', 'D', 'E', 'F', ...APARELHOS.map((a) => a.value)]
