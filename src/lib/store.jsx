@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, inStatus, isWarming, seenToday, viewStatus } from './
 import { pendingOf } from './pending'
 import { addDaysISO, daysSince, daysUntil, fmtPhone, todayISO, analysisHours } from './utils'
 import { playAlertSound, showLocalNotification } from './notify'
+import { aCadaComAbaVisivel, aplicarMudanca } from './aoVivo'
 
 export const backend = supabase ? supabaseBackend : demoBackend
 export const IS_DEMO = backend.mode === 'demo'
@@ -38,20 +39,43 @@ export function StoreProvider({ user, children }) {
   useEffect(() => {
     reload().catch((e) => toast(e.message, 'err'))
     const timers = {}
-    const unsub = backend.subscribe((table) => {
+    const recarregar = (table) => {
       clearTimeout(timers[table])
       timers[table] = setTimeout(() => reload(table).catch(() => {}), 150)
+    }
+    // tempo real: aplica só a linha que mudou (economiza o tráfego do Supabase); se não der, relê a tabela
+    const unsub = backend.subscribe((table, payload) => {
+      if (!payload) return recarregar(table)
+      const key = table === 'team_members' ? 'members' : table
+      if (key === 'settings') {
+        if (payload.eventType !== 'UPDATE' || !payload.new) return recarregar(table)
+        return setData((d) => (d ? { ...d, settings: { ...d.settings, ...payload.new } } : d))
+      }
+      setData((d) => {
+        const opc = table === 'team_members' ? { chave: 'user_id', novasNoFim: true }
+          : { novasNoFim: table === 'chips' || table === 'templates' }
+        const l = d ? aplicarMudanca(d[key], payload, opc) : null
+        if (!l) { queueMicrotask(() => recarregar(table)); return d }
+        return { ...d, [key]: key === 'events' ? l.slice(0, 10000) : l }
+      })
     })
-    // garantia: mesmo se a conexão ao vivo cair (celular em segundo plano), as etiquetas se atualizam sozinhas —
-    // a cada 1 min relê os chips e, ao voltar para o app, relê tudo
-    const tick = setInterval(() => reload('chips').catch(() => {}), 60_000)
-    const onVisible = () => { if (document.visibilityState === 'visible') reload().catch(() => {}) }
+    // garantia: se a conexão ao vivo cair (celular em segundo plano), as etiquetas se atualizam sozinhas.
+    // Só com a aba na frente, a cada 5 min (antes era a cada 1 min, mesmo com a aba escondida).
+    const parar = aCadaComAbaVisivel(() => reload('chips').catch(() => {}), 5 * 60_000)
+    // ao voltar para o app: escondido por 1 min ou mais relê os chips; por 10 min ou mais relê tudo
+    let escondidoEm = null
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') { escondidoEm ??= Date.now(); return }
+      if (escondidoEm == null) return
+      const fora = Date.now() - escondidoEm
+      escondidoEm = null
+      if (fora >= 10 * 60_000) reload().catch(() => {})
+      else if (fora >= 60_000) reload('chips').catch(() => {})
+    }
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onVisible)
     return () => {
-      unsub(); clearInterval(tick)
+      unsub(); parar()
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onVisible)
     }
   }, [reload, toast])
 

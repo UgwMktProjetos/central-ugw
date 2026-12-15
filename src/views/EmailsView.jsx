@@ -231,6 +231,9 @@ function CaixaHeader({ c, chip, copiar, onApagou }) {
 }
 
 function Mensagem({ m, chip, mostrarPara, aberta, onToggle, copiar, onIrCaixa }) {
+  const { act } = useEmails()
+  // a lista vem sem o HTML (gasta menos do Supabase): ao abrir, busca o HTML deste e-mail para achar o link
+  useEffect(() => { if (aberta && m.html === undefined) act.carregarHtml?.(m.id) }, [aberta, m.id, m.html, act])
   const p = PLATAFORMAS[m.plataforma] ?? PLATAFORMAS.outro
   const leona = noLeona(chip)
   return (

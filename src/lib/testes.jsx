@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './backendSupabase'
 import { IS_DEMO, useStore } from './store'
+import { aplicarMudanca } from './aoVivo'
 import { uid } from './utils'
 
 const LOCAL_KEY = 'cc-testes-conexao-v1'
@@ -213,7 +214,16 @@ export function TestesProvider({ children }) {
     if (!logado) return
     reload()
     let t
-    return store.subscribe(() => { clearTimeout(t); t = setTimeout(reload, 150) })
+    const recarregar = () => { clearTimeout(t); t = setTimeout(reload, 150) }
+    // tempo real: aplica só o teste que mudou (gasta menos do Supabase); se não der, relê a lista
+    return store.subscribe((payload) => {
+      if (!payload?.eventType) return recarregar()
+      setLista((l) => {
+        const nova = aplicarMudanca(l, payload)
+        if (!nova) { queueMicrotask(recarregar); return l }
+        return nova
+      })
+    })
   }, [logado, store, reload])
 
   const run = useCallback(async (fn, ok) => {

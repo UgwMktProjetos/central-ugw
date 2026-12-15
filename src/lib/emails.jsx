@@ -4,9 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { supabase } from './backendSupabase'
 import { IS_DEMO, useStore } from './store'
 import { uid } from './utils'
+import { aplicarMudanca } from './aoVivo'
 
 const TABLES = ['email_dominios', 'email_caixas', 'email_mensagens']
 const LOCAL_KEY = 'cc-emails-previa-v1'
+// Economia de tráfego do Supabase: a lista vem sem o HTML (é a parte mais pesada de cada e-mail).
+// O HTML só vem dos e-mails recentes que podem ter link de confirmação, e de um e-mail quando ele é aberto sem texto.
+const COLUNAS_MSG = 'id, caixa_id, para, de, de_nome, assunto, texto, codigo, plataforma, lido, recebido_em, created_at'
+const TALVEZ_LINK = ['assunto.ilike.*confirm*', 'assunto.ilike.*verif*', 'assunto.ilike.*ativ*', 'assunto.ilike.*activ*',
+  'texto.ilike.*confirm*', 'texto.ilike.*verif*', 'texto.ilike.*ativar*', 'texto.ilike.*activate*', 'de.ilike.*forwarding*'].join(',')
 
 // ------------------------------------------------------------------ código e plataforma
 export const PLATAFORMAS = {
@@ -91,13 +97,23 @@ const isMissingTable = (e) => /does not exist|schema cache|PGRST205|42P01|column
 function makeRemote() {
   return {
     local: false,
-    load(t) {
-      if (t === 'email_mensagens') return q(supabase.from(t).select('*').order('recebido_em', { ascending: false }).limit(3000))
-      return q(supabase.from(t).select('*').order('created_at'))
+    async load(t) {
+      if (t !== 'email_mensagens') return q(supabase.from(t).select('*').order('created_at'))
+      const desde = new Date(Date.now() - 2 * 86_400_000).toISOString()
+      const [lista, comHtml] = await Promise.all([
+        q(supabase.from(t).select(COLUNAS_MSG).order('recebido_em', { ascending: false }).limit(1000)),
+        q(supabase.from(t).select('id, html').gte('recebido_em', desde).not('html', 'is', null).or(TALVEZ_LINK).limit(60)),
+      ])
+      const html = new Map(comHtml.map((x) => [x.id, x.html]))
+      return lista.map((m) => (html.has(m.id) ? { ...m, html: html.get(m.id) } : m))
+    },
+    async html(id) {
+      const r = await q(supabase.from('email_mensagens').select('html').eq('id', id).maybeSingle())
+      return r?.html ?? ''
     },
     subscribe(fn) {
       const ch = supabase.channel('emails-realtime')
-      TABLES.forEach((t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => fn(t)))
+      TABLES.forEach((t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, (payload) => fn(t, payload)))
       ch.subscribe()
       return () => supabase.removeChannel(ch)
     },
@@ -189,7 +205,16 @@ export function EmailsProvider({ children }) {
     if (!allowed) return
     reload()
     const timers = {}
-    return store.subscribe((t) => { clearTimeout(timers[t]); timers[t] = setTimeout(() => reload(t), 150) })
+    const recarregar = (t) => { clearTimeout(timers[t]); timers[t] = setTimeout(() => reload(t), 150) }
+    // tempo real: aplica só o e-mail que chegou ou mudou, sem baixar a caixa toda de novo
+    return store.subscribe((t, payload) => {
+      if (!payload) return recarregar(t)
+      setRaw((d) => {
+        const l = d?.[t] ? aplicarMudanca(d[t], payload, { novasNoFim: t !== 'email_mensagens' }) : null
+        if (!l) { queueMicrotask(() => recarregar(t)); return d }
+        return { ...d, [t]: l }
+      })
+    })
   }, [allowed, store, reload])
 
   const em = useMemo(() => {
@@ -218,8 +243,23 @@ export function EmailsProvider({ children }) {
     addDominio: (dominio) => run(() => store.insert('email_dominios', [{ dominio }]).then(() => reload('email_dominios')), 'Domínio adicionado'),
     atualizarDominio: (id, patch) => run(() => store.update('email_dominios', id, patch).then(() => reload('email_dominios'))),
     excluirDominio: (id) => run(() => store.remove('email_dominios', id).then(() => reload('email_dominios')), 'Domínio removido'),
-    marcarLido: (ids, lido = true) => ids.length && run(() => store.updateMany('email_mensagens', ids, { lido }).then(() => reload('email_mensagens'))),
-    excluirMsg: (id) => run(() => store.remove('email_mensagens', id).then(() => reload('email_mensagens')), 'Mensagem apagada'),
+    marcarLido: (ids, lido = true) => ids.length && run(() => store.updateMany('email_mensagens', ids, { lido }).then(() => {
+      if (store.local) return reload('email_mensagens')
+      const s = new Set(ids) // muda aqui mesmo, sem baixar a caixa toda de novo
+      setRaw((d) => (d?.email_mensagens ? { ...d, email_mensagens: d.email_mensagens.map((m) => (s.has(m.id) ? { ...m, lido } : m)) } : d))
+    })),
+    excluirMsg: (id) => run(() => store.remove('email_mensagens', id).then(() => {
+      if (store.local) return reload('email_mensagens')
+      setRaw((d) => (d?.email_mensagens ? { ...d, email_mensagens: d.email_mensagens.filter((m) => m.id !== id) } : d))
+    }), 'Mensagem apagada'),
+    /** o HTML de um e-mail que chegou sem texto (a lista vem sem HTML, para gastar menos) */
+    carregarHtml: async (id) => {
+      if (!store.html) return
+      try {
+        const html = await store.html(id)
+        setRaw((d) => (d?.email_mensagens ? { ...d, email_mensagens: d.email_mensagens.map((m) => (m.id === id ? { ...m, html } : m)) } : d))
+      } catch { /* sem internet: tenta de novo ao abrir */ }
+    },
     setAccess: (target, allow) => run(() => store.setAccess(target, allow), allow ? 'E-mails liberados' : 'Acesso aos e-mails retirado'),
     /** prévia: finge que chegou um e-mail com código nesse endereço */
     simular: (caixa) => run(() => store.insert('email_mensagens', [mensagemExemplo(caixa, 0)]).then(() => reload('email_mensagens')), 'Chegou um e-mail de teste'),

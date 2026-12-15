@@ -7,6 +7,7 @@ import { Card, Input, Toggle } from '../components/ui'
 import { supabase } from '../lib/backendSupabase'
 import { IS_DEMO, useStore } from '../lib/store'
 import { cx, DAY, digits, fmtPhone } from '../lib/utils'
+import { aCadaComAbaVisivel } from '../lib/aoVivo'
 
 const PERIODOS = [['7', '7 Dias'], ['30', '30 Dias'], ['tudo', 'Tudo']]
 
@@ -86,7 +87,7 @@ export default function QuedasPausasView() {
     if (error) { setErro(error.message); setLista([]); return }
     setErro(''); setLista(rows ?? [])
   }, [])
-  useEffect(() => { carregar(); const t = setInterval(carregar, 60000); return () => clearInterval(t) }, [carregar])
+  useEffect(() => { carregar(); return aCadaComAbaVisivel(carregar, 60000) }, [carregar]) // só com a aba na frente
 
   // número → chip (pelos 8 últimos dígitos)
   const chipDe = useMemo(() => {
