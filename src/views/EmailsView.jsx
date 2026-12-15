@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../components/ChipTimer'
 import { Badge, Button, Card, Empty, Input, Modal } from '../components/ui'
-import { limparLocal, nomeAleatorio, numeroDoChip, PLATAFORMAS, useEmails } from '../lib/emails'
+import { faixasDe, limparLocal, naFaixa, nomeAleatorio, numeroDoChip, PLATAFORMAS, useEmails } from '../lib/emails'
 import { useStore } from '../lib/store'
 import { byChipNumber, cx, digits, fmtAgo, fmtDateTime, fmtPhone } from '../lib/utils'
 
@@ -169,15 +169,14 @@ const GMAIL = /^(gmail|googlemail)\.com$/
 export const encaminharPara = (c) => (c.dominio === ENTRADA ? null : c.endereco.split('@')[0] + '@' + ENTRADA)
 /** "✅ 3/10 no WhatsApp": quantos chips da faixa já têm o e-mail cadastrado no WhatsApp */
 function cadastradosTxt(c, chips) {
-  if (c.faixa_de == null) return null
-  const ate = c.faixa_ate ?? c.faixa_de
-  const daFaixa = chips.filter((x) => { const n = numeroDoChip(x); return n != null && n >= c.faixa_de && n <= ate && x.status !== 'perdido' })
+  if (c.faixa_de == null && c.faixa2_de == null) return null
+  const daFaixa = chips.filter((x) => x.status !== 'perdido' && naFaixa(c, numeroDoChip(x)))
   if (!daFaixa.length) return null
   return `✅ ${daFaixa.filter((x) => x.email_cadastrado_em).length}/${daFaixa.length} no WhatsApp`
 }
 /** "Chips 1–10" (faixa de chips que usam o e-mail) */
-export const faixaTxt = (c) => (c.faixa_de == null ? null : 'Chips ' + c.faixa_de + (c.faixa_ate != null && c.faixa_ate !== c.faixa_de ? '–' + c.faixa_ate : ''))
-const ordemChip = (c, chipDe) => { const n = numChip(chipDe[c.chip_id]); return n !== Infinity ? n : c.faixa_de ?? Infinity }
+export const faixaTxt = (c) => { const f = faixasDe(c); return f.length ? 'Chips ' + f.map(([de, ate]) => de + (ate !== de ? '–' + ate : '')).join(' e ') : null }
+const ordemChip = (c, chipDe) => { const n = numChip(chipDe[c.chip_id]); return n !== Infinity ? n : faixasDe(c)[0]?.[0] ?? Infinity }
 /** número do chip pelo nome ("TIM 12 - 0509" → 12); sem chip vai para o fim */
 const numChip = (chip) => { const m = (chip?.nickname ?? '').match(/\d+/); return m ? Number(m[0]) : Infinity }
 
@@ -450,13 +449,18 @@ function EditarCaixaModal({ c, onClose, onApagou, act }) {
   const [chip, setChip] = useState(c.chip_id)
   const [obs, setObs] = useState(c.obs ?? '')
   const [faixa, setFaixa] = useState({ de: c.faixa_de ?? '', ate: c.faixa_ate ?? '' })
-  const salvar = async () => { await act.atualizarCaixa(c.id, { chip_id: chip, obs: obs.trim() || null, ...lerFaixa(faixa) }); onClose() }
+  const [faixa2, setFaixa2] = useState({ de: c.faixa2_de ?? '', ate: c.faixa2_ate ?? '' })
+  const salvar = async () => {
+    const f2 = lerFaixa(faixa2)
+    await act.atualizarCaixa(c.id, { chip_id: chip, obs: obs.trim() || null, ...lerFaixa(faixa), faixa2_de: f2.faixa_de, faixa2_ate: f2.faixa_ate }); onClose()
+  }
   const arquivar = async () => { await act.atualizarCaixa(c.id, { arquivado: true }, 'E-mail arquivado'); onClose(); onApagou() }
   return (
     <Modal open onClose={onClose} title={<span className="font-mono text-base break-all">{c.endereco}</span>}
       footer={<><Button variant="ghost" className="mr-auto" onClick={arquivar}>Arquivar</Button><Button onClick={onClose}>Cancelar</Button><Button variant="primary" onClick={salvar}>Salvar</Button></>}>
       <div className="space-y-3">
         <FaixaCampos faixa={faixa} setFaixa={setFaixa} />
+        <FaixaCampos faixa={faixa2} setFaixa={setFaixa2} titulo="Segunda faixa" />
         <label className="block text-xs text-slate-400">Chip ligado <span className="text-slate-500">(um só, opcional)</span><div className="mt-1"><ChipPicker value={chip} onChange={setChip} /></div></label>
         <label className="block text-xs text-slate-400">Observação<Input className="mt-1" value={obs} onChange={(e) => setObs(e.target.value)} /></label>
         <p className="text-[11px] text-slate-500">Arquivar tira o e-mail da lista, mas ele continua recebendo (as mensagens aparecem em "Todas as caixas").</p>
@@ -466,13 +470,13 @@ function EditarCaixaModal({ c, onClose, onApagou, act }) {
 }
 
 /** faixa de chips que usam o e-mail (ex.: 1 a 10) */
-function FaixaCampos({ faixa, setFaixa }) {
+function FaixaCampos({ faixa, setFaixa, titulo = 'Chips que usam este e-mail' }) {
   const campo = (k, ph) => (
     <input type="number" min="1" value={faixa[k]} placeholder={ph} onChange={(e) => setFaixa((f) => ({ ...f, [k]: e.target.value }))}
       className="w-20 rounded-xl bg-white/5 ring-1 ring-white/10 px-3 py-2 text-sm text-slate-100 tabular-nums" />
   )
   return (
-    <div className="text-xs text-slate-400">Chips que usam este e-mail <span className="text-slate-500">(opcional)</span>
+    <div className="text-xs text-slate-400">{titulo} <span className="text-slate-500">(opcional)</span>
       <div className="mt-1 flex items-center gap-2">{campo('de', 'de')}<span>a</span>{campo('ate', 'até')}</div>
     </div>
   )
