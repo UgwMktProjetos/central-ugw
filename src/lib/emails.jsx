@@ -166,6 +166,9 @@ export const useEmails = () => useContext(Ctx)
 
 /** número do chip pelo nome ("TIM 07 - 1683" → 7, "CHIP 115" → 115) */
 export const numeroDoChip = (chip) => { const m = String(chip?.nickname ?? '').match(/(?:TIM|CHIP|CEL|VIVO|CLARO|OI)\s*0*(\d{1,4})/i); return m ? Number(m[1]) : null }
+/** faixas de chips do e-mail: até duas (ex.: 1–10 e 121–125) → [[1, 10], [121, 125]] */
+export const faixasDe = (c) => [[c.faixa_de, c.faixa_ate], [c.faixa2_de, c.faixa2_ate]].filter(([de]) => de != null).map(([de, ate]) => [de, ate ?? de])
+export const naFaixa = (c, n) => n != null && faixasDe(c).some(([de, ate]) => n >= de && n <= ate)
 /** E-mail planejado do chip: a caixa ligada direto a ele, ou a caixa cuja faixa (ex.: Chips 1–10) inclui o número dele */
 export function emailDoChip(caixas, chip) {
   const ativas = (caixas ?? []).filter((c) => !c.arquivado)
@@ -173,7 +176,7 @@ export function emailDoChip(caixas, chip) {
   if (direto) return direto
   const n = numeroDoChip(chip)
   if (n == null) return null
-  return ativas.find((c) => c.faixa_de != null && n >= c.faixa_de && n <= (c.faixa_ate ?? c.faixa_de)) ?? null
+  return ativas.find((c) => naFaixa(c, n)) ?? null
 }
 
 /** quem pode ver os e-mails (o banco confere de novo com is_emails()) */
