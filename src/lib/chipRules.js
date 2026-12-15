@@ -29,7 +29,8 @@ export function applyChipPatch(old, patch, actor, nowISO = new Date().toISOStrin
 
   if (patch.status && patch.status !== old.status) {
     // espelho do trigger chips_strong_flag: caiu sendo Chip Forte → pode usar "Reconectado"
-    // (64) uma vez forte, continua forte ao voltar para o ChipFlow ou a Leona; só zera em Reposição
+    // (64) uma vez forte, continua forte ao voltar para o ChipFlow ou a Leona; zera em Reposição.
+    // O banco também zera com Restrição + Análise, 2 Restrições ou 2 Análises em 7 dias (pelo histórico).
     const KEEP = ['desconectado', 'restricao', 'em_analise']
     next.was_strong = next.status === 'perdido' ? false
       : KEEP.includes(next.status) && !KEEP.includes(old.status) ? !!old.was_strong || isStrong(old)
