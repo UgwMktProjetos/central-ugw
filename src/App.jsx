@@ -18,7 +18,7 @@ import DescansandoView from './views/DescansandoView'
 import SettingsView from './views/SettingsView'
 import VistosView from './views/VistosView'
 import EmailsView from './views/EmailsView'
-import { EmailsProvider, useEmails } from './lib/emails'
+import { AvisoCodigos, EmailsProvider, useEmails } from './lib/emails'
 import { LeonaErrosProvider, useLeonaErros } from './lib/leonaErros'
 import LeonaErrosView from './views/LeonaErrosView'
 import { AgendaProvider, useAgenda } from './lib/agenda'
@@ -439,6 +439,9 @@ function Shell() {
         {route.view === 'rotinas' && <RotinasView />}
         {route.view === 'ajustes' && <SettingsView />}
       </main>
+
+      {/* código do WhatsApp que acabou de chegar: aparece em qualquer tela, menos na própria aba E-mails */}
+      <AvisoCodigos esconder={route.view === 'emails'} onAbrir={() => nav('emails')} />
 
       {/* ---------- barra inferior (celular) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0a0a0a]/95 backdrop-blur border-t border-white/10 pb-[env(safe-area-inset-bottom)]">
