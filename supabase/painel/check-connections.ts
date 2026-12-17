@@ -469,9 +469,9 @@ async function alertMismatches(s: any) {
 // ---------------------------------------------------------------------------
 async function alertChipFlowDrops(s: any) {
   // A queda do Chip Flow só é registrada depois de 15 min de tolerância (script 59), e o histórico guarda
-  // a hora em que caiu de verdade. Por isso a janela tem de ser bem maior que 15 min, senão a queda já
+  // a hora em que caiu de verdade. Por isso a janela é de 1 hora (bem maior que 15 min), senão a queda já
   // nasce "velha" e nunca é avisada (foi o que aconteceu de 11/12 a 17/12). Cada queda só é avisada uma vez (telegram_sent).
-  const desde = new Date(Date.now() - 3 * 60 * 60_000).toISOString()
+  const desde = new Date(Date.now() - 60 * 60_000).toISOString()
   const { data: evs, error } = await admin.from('events').select('id, chip_id, type, number, created_at')
     .in('type', ['disconnected', 'banned']).eq('platform', 'Chip Flow').gte('created_at', desde).order('id')
   if (error) throw new Error(error.message)
