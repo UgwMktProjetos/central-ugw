@@ -331,3 +331,80 @@ export function EmailDoChip({ chip, className = '' }) {
     </div>
   )
 }
+
+// ------------------------------------------------------------------ aviso de código em qualquer tela
+const AVISO_MIN = 15 // código do WhatsApp chegado há mais que isso não aparece mais no aviso
+const so8 = (s) => String(s ?? '').replace(/\D/g, '').slice(-8)
+
+/** Cartão flutuante (canto da tela) com o código do WhatsApp que acabou de chegar: copia sem sair da tela atual. */
+export function AvisoCodigos({ esconder = false, onAbrir }) {
+  const ctx = useContext(Ctx)
+  const { data, toast } = useStore()
+  const [fechados, setFechados] = useState(() => new Set())
+  const [agora, setAgora] = useState(() => Date.now())
+  const [vistos] = useState(() => new Set()) // ids que já tocaram o som
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 20_000); return () => clearInterval(t) }, [])
+
+  const lista = useMemo(() => {
+    if (!ctx?.allowed || !ctx.em) return []
+    return ctx.em.mensagens
+      .filter((m) => m.plataforma === 'whatsapp' || plataformaDe(m.de, m.assunto) === 'whatsapp')
+      .filter((m) => !m.lido && !fechados.has(m.id) && agora - new Date(m.recebido_em).getTime() < AVISO_MIN * 60_000)
+      .slice(0, 3)
+  }, [ctx, fechados, agora])
+
+  // som curto quando chega um código novo
+  useEffect(() => {
+    const novos = lista.filter((m) => !vistos.has(m.id))
+    novos.forEach((m) => vistos.add(m.id))
+    if (novos.length && !esconder) import('./notify').then((n) => n.playAlertSound('soft')).catch(() => {})
+  }, [lista, vistos, esconder])
+
+  if (esconder || !lista.length) return null
+  const caixaDe = (m) => ctx.em.caixas.find((c) => c.id === m.caixa_id)
+  // o e-mail do WhatsApp às vezes traz o número: acha o chip pelos 8 últimos dígitos
+  const chipDe = (m) => {
+    const dig = String(m.texto ?? '').replace(/[^\d\n ]/g, '').replace(/ (?=\d)/g, '')
+    return (data?.chips ?? []).find((c) => { const n = so8(c.number); return n.length === 8 && dig.includes(n) })
+  }
+  const fechar = (m, lido) => {
+    setFechados((s) => new Set(s).add(m.id))
+    if (lido) ctx.act.marcarLido([m.id]).catch(() => {})
+  }
+  const copiar = async (m) => {
+    try { await navigator.clipboard.writeText(m.codigo) } catch { /* sem permissão */ }
+    toast?.('Código copiado ✓')
+    fechar(m, true)
+  }
+  const minutos = (m) => Math.max(0, Math.round((agora - new Date(m.recebido_em).getTime()) / 60_000))
+
+  return (
+    <div className="fixed right-3 bottom-20 lg:bottom-4 z-40 flex flex-col gap-2 w-[300px] max-w-[calc(100vw-1.5rem)]">
+      {lista.map((m) => {
+        const cx = caixaDe(m); const chip = chipDe(m)
+        return (
+          <div key={m.id} className="rounded-2xl border border-emerald-500/40 bg-[#0d1f17]/95 backdrop-blur shadow-2xl p-3 text-sm">
+            <div className="flex items-start gap-2">
+              <span className="text-emerald-400 text-lg leading-none">✆</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-emerald-300">Código do WhatsApp{chip ? ' · ' + chip.nickname : ''}</div>
+                <div className="text-[11px] text-slate-400 truncate">{cx?.endereco ?? m.para} · {minutos(m) ? `há ${minutos(m)} min` : 'agora'}</div>
+              </div>
+              <button onClick={() => fechar(m, false)} title="Fechar" className="text-slate-500 hover:text-slate-200 px-1">✕</button>
+            </div>
+            {m.codigo ? (
+              <button onClick={() => copiar(m)} title="Copiar o código"
+                className="mt-2 w-full rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 py-1.5 font-mono text-xl tracking-[0.2em] text-white">
+                {m.codigo.length === 6 ? m.codigo.slice(0, 3) + '-' + m.codigo.slice(3) : m.codigo}
+                <span className="ml-2 font-sans text-[11px] tracking-normal text-emerald-300/80">Copiar</span>
+              </button>
+            ) : (
+              <div className="mt-2 text-xs text-slate-300 line-clamp-2">{m.assunto}</div>
+            )}
+            {onAbrir && <button onClick={() => { fechar(m, false); onAbrir(m) }} className="mt-1.5 text-[11px] text-sky-300 hover:underline">Abrir na Aba E-mails</button>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
