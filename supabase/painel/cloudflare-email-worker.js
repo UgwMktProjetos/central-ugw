@@ -1,13 +1,13 @@
 // Email Worker da Cloudflare (Workers & Pages → Create → "Hello World" → colar este código → Deploy).
 // No domínio: Email → Email Routing → Routing rules → Catch-all → Send to a Worker → este Worker.
 // Variável (Settings → Variables and Secrets, tipo Secret): EMAIL_SECRET = o mesmo valor de EMAIL_ENTRADA_SECRET no Supabase.
-// Repassa para a função "email-entrada" da Central SÓ os e-mails de código (WhatsApp, Meta/Facebook/Instagram)
-// e a confirmação de encaminhamento do Gmail. O resto é aceito e descartado em silêncio: assim os e-mails
+// Repassa para a função "email-entrada" da Central SÓ os e-mails do WhatsApp
+// e a confirmação de encaminhamento do Gmail. (Facebook/Meta saiu em 18/12: avisos de anúncio do vetormkt20 voltavam como erro.) O resto é aceito e descartado em silêncio: assim os e-mails
 // que o Gmail encaminha e não interessam à Central nunca voltam como "erro de encaminhamento".
 const DESTINO = 'https://nbqyfxbadjmxjxwjxnud.supabase.co/functions/v1/email-entrada'
 
 // remetente ou assunto que a Central quer receber
-const INTERESSA = /whatsapp|facebookmail|facebook\.com|instagram|@meta\.com|\bmeta\b|forwarding-noreply@google\.com|encaminhamento do gmail|gmail forwarding confirmation/i
+const INTERESSA = /whatsapp|forwarding-noreply@google\.com|encaminhamento do gmail|gmail forwarding confirmation/i
 
 export default {
   async email(message, env) {
