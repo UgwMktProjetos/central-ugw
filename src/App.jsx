@@ -333,7 +333,10 @@ function Shell() {
             <SideItem active={route.view === 'caixa'} onClick={() => nav('caixa')} icon="▣" label="Caixa" />
           </Pasta>
         )}
-        <SideItem active={['mineracao', 'minerador', 'swipe'].includes(route.view)} onClick={() => nav('mineracao')} icon="⛏" label="Mineração" />
+        <Pasta label="Mineração" open={pastas?.min ?? true} onToggle={() => togglePasta('min')}>
+          <SideItem active={route.view === 'minerador'} onClick={() => nav('minerador')} icon="⛏" label="Minerador" />
+          <SideItem active={route.view === 'swipe'} onClick={() => nav('swipe')} icon="🗂" label="Swipe UGW" />
+        </Pasta>
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
         <SideItem active={route.view === 'numeros'} onClick={() => nav('numeros')} icon="▤" label="Todos os Números" />

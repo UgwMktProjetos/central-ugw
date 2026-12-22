@@ -18,9 +18,6 @@ const rotuloDia = (d) => {
   return dataBR(d)
 }
 
-const Voltar = ({ nav }) => (
-  <button onClick={() => nav('mineracao')} className="text-sm text-slate-400 hover:text-slate-200">← Mineração</button>
-)
 
 // ---------------------------------------------------------------- página de entrada
 export default function MineracaoView({ nav }) {
@@ -113,7 +110,6 @@ export function MineradorView({ nav }) {
 
   return (
     <div className="max-w-6xl space-y-4">
-      <Voltar nav={nav} />
       {erro && (
         <Card className="p-4 text-sm text-amber-200 ring-amber-400/40">
           Não consegui ler as ofertas ({erro}). Confira se o script <b>69_mineracao_swipe.sql</b> foi rodado no Supabase.
@@ -233,11 +229,10 @@ export function SwipeView({ nav }) {
   const pronto = useSwipeNaCentral()
   return (
     <div className="space-y-3">
-      <Voltar nav={nav} />
       {pronto && (
         <iframe title="Swipe UGW" src="./swipe/index.html"
           className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
-          style={{ height: 'calc(100vh - 200px)', minHeight: 560 }} />
+          style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
       )}
       {IS_DEMO && <p className="mt-2 px-1 text-xs text-slate-500">Modo demonstração: o Swipe guarda só neste navegador.</p>}
     </div>
