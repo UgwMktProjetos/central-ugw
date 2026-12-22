@@ -108,8 +108,48 @@ export function MineradorView({ nav }) {
 
   if (linhas === null) return <Empty>Carregando as ofertas mineradas…</Empty>
 
+  const porDia = (d) => {
+    const base = (linhas ?? []).filter((l) => d === 'todos' || l.data_coleta === d)
+    return { n: base.length, ap: base.filter((l) => l.status === 'aprovada').length }
+  }
+  const itemDia = (d, titulo, sub) => {
+    const { n, ap } = porDia(d)
+    const on = diaAtual === d
+    return (
+      <button key={d} onClick={() => setDia(d)}
+        className={cx('flex w-full shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2 text-left ring-1 transition lg:shrink',
+          on ? 'bg-orange-400 text-black ring-orange-400' : 'ring-transparent text-slate-300 hover:bg-white/5')}>
+        <span className="min-w-0">
+          <span className={cx('block whitespace-nowrap text-sm', on ? 'font-semibold' : 'font-medium')}>{titulo}</span>
+          {sub && <span className={cx('block whitespace-nowrap text-[11px]', on ? 'text-black/70' : 'text-slate-500')}>{sub}</span>}
+        </span>
+        <span className="text-right leading-tight">
+          <span className="block text-sm font-semibold tabular-nums">{n}</span>
+          <span className={cx('block whitespace-nowrap text-[10px]', on ? 'text-black/70' : 'text-emerald-300/80')}>{ap} aprov.</span>
+        </span>
+      </button>
+    )
+  }
+  const semana = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })
+
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className="flex max-w-7xl flex-col gap-4 lg:flex-row lg:items-start">
+      {/* coluna das datas de coleta */}
+      <aside className="lg:sticky lg:top-4 lg:w-56 lg:shrink-0">
+        <Card className="p-2">
+          <div className="px-2 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Datas de coleta</div>
+          <div className="flex gap-1 overflow-x-auto no-scrollbar lg:max-h-[calc(100vh-140px)] lg:flex-col lg:overflow-y-auto">
+            {dias.length > 1 && itemDia('todos', 'Todos os dias', `${dias.length} coletas`)}
+            {dias.map((d) => {
+              const r = rotuloDia(d)
+              return itemDia(d, r === dataBR(d) ? dataBR(d) : `${r} · ${dataBR(d).slice(0, 5)}`, semana(d))
+            })}
+            {!dias.length && <div className="px-2 py-3 text-xs text-slate-500">Nenhuma coleta ainda.</div>}
+          </div>
+        </Card>
+      </aside>
+
+      <div className="min-w-0 flex-1 space-y-4">
       {erro && (
         <Card className="p-4 text-sm text-amber-200 ring-amber-400/40">
           Não consegui ler as ofertas ({erro}). Confira se o script <b>69_mineracao_swipe.sql</b> foi rodado no Supabase.
@@ -117,20 +157,10 @@ export function MineradorView({ nav }) {
       )}
       {IS_DEMO && <p className="text-xs text-slate-500">Modo demonstração: ofertas de exemplo.</p>}
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {dias.map((d) => (
-          <button key={d} onClick={() => setDia(d)}
-            className={cx('rounded-full px-3 py-1.5 text-sm ring-1 transition', diaAtual === d ? 'bg-orange-400 text-black ring-orange-400 font-semibold' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
-            {rotuloDia(d)}
-          </button>
-        ))}
-        {dias.length > 1 && (
-          <button onClick={() => setDia('todos')}
-            className={cx('rounded-full px-3 py-1.5 text-sm ring-1 transition', diaAtual === 'todos' ? 'bg-orange-400 text-black ring-orange-400 font-semibold' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
-            Todos os dias
-          </button>
-        )}
-      </div>
+      <h2 className="text-lg font-semibold">
+        {diaAtual === 'todos' ? 'Todas as coletas' : diaAtual ? `Coleta de ${dataBR(diaAtual)}` : 'Ofertas mineradas'}
+        {diaAtual && diaAtual !== 'todos' && <span className="ml-2 text-sm font-normal capitalize text-slate-500">{semana(diaAtual)}</span>}
+      </h2>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {[['Ofertas', resumo.total, 'text-slate-100'], ['Aprovadas', resumo.aprovadas, 'text-emerald-300'], ['Em observação', resumo.obs, 'text-amber-200'],
@@ -221,6 +251,7 @@ export function MineradorView({ nav }) {
         Todo dia às 11h a rotina do Minerador procura ofertas novas na Biblioteca de Anúncios e acrescenta aqui, sem repetir as que já foram mineradas.
         "Mandar pro Swipe" cria a oferta na coluna "Ofertas Mineradas" do Swipe UGW.
       </p>
+      </div>
     </div>
   )
 }
