@@ -74,6 +74,7 @@ export function MineradorView({ nav }) {
   const [status, setStatus] = useState('')
   const [tipo, setTipo] = useState('')
   const [busca, setBusca] = useState('')
+  const [soSwipe, setSoSwipe] = useState(false)
   const [enviando, setEnviando] = useState(null)
   const [aberta, setAberta] = useState(null)
 
@@ -83,11 +84,12 @@ export function MineradorView({ nav }) {
     const b = busca.trim().toLowerCase()
     return (linhas ?? [])
       .filter((l) => diaAtual === 'todos' || l.data_coleta === diaAtual)
-      .filter((l) => !status || l.status === status)
+      .filter((l) => !status || (status === 'aprovada' ? l.status === 'aprovada' : l.status !== 'aprovada'))
+      .filter((l) => !soSwipe || l.swipe_id)
       .filter((l) => !tipo || (tipo === 'outro' ? !['X1', 'DIRETO'].includes(l.tipo) : l.tipo === tipo))
       .filter((l) => !b || [l.oferta, l.nicho, l.pagina, l.destino, l.busca_usada].some((x) => String(x ?? '').toLowerCase().includes(b)))
       .sort((a, b2) => (a.status === b2.status ? 0 : a.status === 'aprovada' ? -1 : 1) || (b2.pontuacao ?? -1) - (a.pontuacao ?? -1))
-  }, [linhas, diaAtual, status, tipo, busca])
+  }, [linhas, diaAtual, status, tipo, busca, soSwipe])
 
   const resumo = useMemo(() => {
     const base = (linhas ?? []).filter((l) => diaAtual === 'todos' || l.data_coleta === diaAtual)
@@ -163,12 +165,20 @@ export function MineradorView({ nav }) {
       </h2>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {[['Ofertas', resumo.total, 'text-slate-100'], ['Aprovadas', resumo.aprovadas, 'text-emerald-300'], ['Em observação', resumo.obs, 'text-amber-200'],
-          ['X1', resumo.x1, 'text-emerald-300'], ['Tráfego direto', resumo.direto, 'text-sky-300'], ['Já no Swipe', resumo.noSwipe, 'text-violet-200']].map(([l, n, c]) => (
-          <Card key={l} className="px-4 py-3">
-            <div className="text-[11px] uppercase tracking-wider text-slate-500">{l}</div>
+        {[
+          ['Ofertas', resumo.total, 'text-slate-100', !status && !tipo && !soSwipe, () => { setStatus(''); setTipo(''); setSoSwipe(false) }],
+          ['Aprovadas', resumo.aprovadas, 'text-emerald-300', status === 'aprovada', () => setStatus(status === 'aprovada' ? '' : 'aprovada')],
+          ['Em observação', resumo.obs, 'text-amber-200', status === 'observação', () => setStatus(status === 'observação' ? '' : 'observação')],
+          ['X1', resumo.x1, 'text-emerald-300', tipo === 'X1', () => setTipo(tipo === 'X1' ? '' : 'X1')],
+          ['Tráfego direto', resumo.direto, 'text-sky-300', tipo === 'DIRETO', () => setTipo(tipo === 'DIRETO' ? '' : 'DIRETO')],
+          ['Já no Swipe', resumo.noSwipe, 'text-violet-200', soSwipe, () => setSoSwipe(!soSwipe)],
+        ].map(([l, n, c, on, clicar]) => (
+          <button key={l} type="button" onClick={clicar} title={on && l !== 'Ofertas' ? 'Clique de novo para tirar o filtro' : 'Filtrar por ' + l.toLowerCase()}
+            className={cx('rounded-2xl px-4 py-3 text-left transition',
+              on ? 'bg-orange-400/10 ring-2 ring-orange-400' : 'bg-white/[.03] ring-1 ring-white/10 hover:bg-white/[.07] hover:ring-white/25')}>
+            <div className={cx('text-[11px] uppercase tracking-wider', on ? 'text-orange-300' : 'text-slate-500')}>{l}</div>
             <div className={cx('text-2xl font-semibold tabular-nums', c)}>{n}</div>
-          </Card>
+          </button>
         ))}
       </div>
 
