@@ -27,6 +27,7 @@ import PostitsView from './views/PostitsView'
 import RotinasView from './views/RotinasView'
 import TestesConexaoView from './views/TestesConexaoView'
 import FrotaView from './views/FrotaView'
+import ChipErrosView from './views/ChipErrosView'
 import MineracaoView, { MineradorView, SwipeView } from './views/MineracaoView'
 import { useFrota } from './lib/frota'
 import { TestesProvider } from './lib/testes'
@@ -230,6 +231,7 @@ const NAV = [
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
   { key: 'frota', label: 'Frota de Aparelhos', title: 'Frota de Aparelhos', icon: '▯' },
+  { key: 'chiperros', label: 'Erros dos Chips', title: 'Erros dos Chips', icon: '✗' },
   { key: 'chips', label: 'Chips', icon: '▤', prim: true },
   { key: 'descansando', label: 'Descansando', title: 'Chips Descansando', icon: '☾' },
   { key: 'descanso', label: 'Descanso', title: 'Chips em Descanso', icon: '◐', grupo: 'leona' },
@@ -435,6 +437,7 @@ function Shell() {
         {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
         {route.view === 'numeros' && <NumbersView />}
         {route.view === 'frota' && <FrotaView />}
+        {route.view === 'chiperros' && <ChipErrosView />}
         {route.view === 'descansando' && <DescansandoView />}
         {route.view === 'chips' && <ChipsView status={route.status} setStatus={goStatus} />}
         {route.view === 'emails' && <EmailsView />}
