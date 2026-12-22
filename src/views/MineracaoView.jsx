@@ -1,0 +1,190 @@
+// Mineração: duas seções (abas no topo).
+//  • Minerador: as ofertas que a rotina das 11h acha na Biblioteca de Anúncios (tabela mineracao_ofertas).
+//  • Swipe UGW: o kanban das ofertas que o time vai modelar (public/swipe/index.html num iframe, dados em swipe_docs).
+import { useMemo, useState } from 'react'
+import { Badge, Button, Card, Empty, Input, Select } from '../components/ui'
+import { useMinerador, useSwipeNaCentral } from '../lib/mineracao'
+import { IS_DEMO } from '../lib/store'
+import { cx } from '../lib/utils'
+
+const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—')
+const linkSeguro = (u) => (/^https?:\/\//i.test(String(u ?? '')) ? u : null)
+const toneTipo = (t) => (t === 'X1' ? 'green' : t === 'DIRETO' ? 'sky' : 'slate')
+const toneClasse = (p) => (p >= 70 ? 'red' : p >= 45 ? 'orange' : 'amber')
+const rotuloDia = (d) => {
+  const hoje = new Date(); const s = (x) => x.toISOString().slice(0, 10)
+  if (d === s(hoje)) return 'Hoje'
+  if (d === s(new Date(hoje.getTime() - 86400000))) return 'Ontem'
+  return dataBR(d)
+}
+
+export default function MineracaoView({ irSwipe }) {
+  const { linhas, erro, mandarProSwipe } = useMinerador()
+  const [dia, setDia] = useState('')
+  const [status, setStatus] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [busca, setBusca] = useState('')
+  const [enviando, setEnviando] = useState(null)
+  const [aberta, setAberta] = useState(null)
+
+  const dias = useMemo(() => [...new Set((linhas ?? []).map((l) => l.data_coleta))].sort().reverse(), [linhas])
+  const diaAtual = dia || dias[0] || ''
+  const visiveis = useMemo(() => {
+    const b = busca.trim().toLowerCase()
+    return (linhas ?? [])
+      .filter((l) => diaAtual === 'todos' || l.data_coleta === diaAtual)
+      .filter((l) => !status || l.status === status)
+      .filter((l) => !tipo || (tipo === 'outro' ? !['X1', 'DIRETO'].includes(l.tipo) : l.tipo === tipo))
+      .filter((l) => !b || [l.oferta, l.nicho, l.pagina, l.destino, l.busca_usada].some((x) => String(x ?? '').toLowerCase().includes(b)))
+      .sort((a, b2) => (a.status === b2.status ? 0 : a.status === 'aprovada' ? -1 : 1) || (b2.pontuacao ?? -1) - (a.pontuacao ?? -1))
+  }, [linhas, diaAtual, status, tipo, busca])
+
+  const resumo = useMemo(() => {
+    const base = (linhas ?? []).filter((l) => diaAtual === 'todos' || l.data_coleta === diaAtual)
+    return {
+      total: base.length,
+      aprovadas: base.filter((l) => l.status === 'aprovada').length,
+      obs: base.filter((l) => l.status !== 'aprovada').length,
+      x1: base.filter((l) => l.tipo === 'X1').length,
+      direto: base.filter((l) => l.tipo === 'DIRETO').length,
+      noSwipe: base.filter((l) => l.swipe_id).length,
+    }
+  }, [linhas, diaAtual])
+
+  async function enviar(l) {
+    setEnviando(l.chave)
+    try { await mandarProSwipe(l) } catch (e) { alert('Não consegui mandar para o Swipe: ' + (e.message ?? e)) } finally { setEnviando(null) }
+  }
+
+  if (linhas === null) return <Empty>Carregando as ofertas mineradas…</Empty>
+
+  return (
+    <div className="max-w-6xl space-y-4">
+      {erro && (
+        <Card className="p-4 text-sm text-amber-200 ring-amber-400/40">
+          Não consegui ler as ofertas ({erro}). Confira se o script <b>69_mineracao_swipe.sql</b> foi rodado no Supabase.
+        </Card>
+      )}
+      {IS_DEMO && <p className="text-xs text-slate-500">Modo demonstração: ofertas de exemplo.</p>}
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {dias.map((d) => (
+          <button key={d} onClick={() => setDia(d)}
+            className={cx('rounded-full px-3 py-1.5 text-sm ring-1 transition', diaAtual === d ? 'bg-orange-400 text-black ring-orange-400 font-semibold' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
+            {rotuloDia(d)}
+          </button>
+        ))}
+        {dias.length > 1 && (
+          <button onClick={() => setDia('todos')}
+            className={cx('rounded-full px-3 py-1.5 text-sm ring-1 transition', diaAtual === 'todos' ? 'bg-orange-400 text-black ring-orange-400 font-semibold' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
+            Todos os dias
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {[['Ofertas', resumo.total, 'text-slate-100'], ['Aprovadas', resumo.aprovadas, 'text-emerald-300'], ['Em observação', resumo.obs, 'text-amber-200'],
+          ['X1', resumo.x1, 'text-emerald-300'], ['Tráfego direto', resumo.direto, 'text-sky-300'], ['Já no Swipe', resumo.noSwipe, 'text-violet-200']].map(([l, n, c]) => (
+          <Card key={l} className="px-4 py-3">
+            <div className="text-[11px] uppercase tracking-wider text-slate-500">{l}</div>
+            <div className={cx('text-2xl font-semibold tabular-nums', c)}>{n}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar oferta, nicho, página…" className="!w-72 max-w-full" />
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-auto"
+          options={[{ value: '', label: 'Aprovadas e em observação' }, { value: 'aprovada', label: 'Só aprovadas' }, { value: 'observação', label: 'Só em observação' }]} />
+        <Select value={tipo} onChange={(e) => setTipo(e.target.value)} className="!w-auto"
+          options={[{ value: '', label: 'Todos os funis' }, { value: 'X1', label: 'X1 (venda no WhatsApp)' }, { value: 'DIRETO', label: 'Tráfego direto' }, { value: 'outro', label: 'Funil não confirmado' }]} />
+      </div>
+
+      {!visiveis.length ? (
+        <Empty>{(linhas ?? []).length ? 'Nenhuma oferta com esses filtros.' : 'Nenhuma oferta minerada ainda. A rotina das 11h acrescenta as novas aqui.'}</Empty>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {visiveis.map((l) => {
+            const bib = linkSeguro(l.link_biblioteca)
+            const destino = l.destino ? (linkSeguro(l.destino) ?? linkSeguro('https://' + String(l.destino).replace(/^\/+/, ''))) : null
+            const open = aberta === l.chave
+            return (
+              <Card key={l.chave} className="flex flex-col gap-3 p-4">
+                <div className="flex items-start gap-3">
+                  <div className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg font-bold tabular-nums ring-1',
+                    l.pontuacao == null ? 'bg-white/5 ring-white/10 text-slate-400' : l.pontuacao >= 70 ? 'bg-red-500/15 ring-red-500/40 text-red-200' : l.pontuacao >= 45 ? 'bg-orange-500/15 ring-orange-500/40 text-orange-200' : 'bg-amber-400/15 ring-amber-400/40 text-amber-200')}
+                    title="Pontuação (0 a 100, só para ordenar)">
+                    {l.pontuacao ?? '—'}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold leading-snug">{l.oferta}</h3>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <Badge tone={l.status === 'aprovada' ? 'green' : 'amber'}>{l.status === 'aprovada' ? 'Aprovada' : 'Em observação'}</Badge>
+                      <Badge tone={toneTipo(l.tipo)}>{l.tipo === 'DIRETO' ? 'Tráfego direto' : l.tipo || 'Funil ?'}</Badge>
+                      {l.classificacao && <Badge tone={toneClasse(l.pontuacao ?? 0)}>{l.classificacao}</Badge>}
+                      {l.nicho && <Badge>{l.nicho}</Badge>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg bg-white/[.03] px-2 py-1.5"><div className="text-[10px] uppercase text-slate-500">No ar</div><div className="font-semibold tabular-nums">{l.dias_no_ar != null ? `${l.dias_no_ar} dias` : '—'}</div></div>
+                  <div className="rounded-lg bg-white/[.03] px-2 py-1.5"><div className="text-[10px] uppercase text-slate-500">Anúncios ativos</div><div className="font-semibold tabular-nums">{l.anuncios_ativos_oferta || '—'}</div></div>
+                  <div className="rounded-lg bg-white/[.03] px-2 py-1.5"><div className="text-[10px] uppercase text-slate-500">Preço</div><div className="truncate font-semibold" title={l.preco}>{l.preco || '—'}</div></div>
+                </div>
+
+                <div className="space-y-1 text-sm text-slate-300">
+                  {l.subtipo && <div><span className="text-slate-500">Funil: </span>{l.subtipo}{l.funil ? <span className="text-slate-400"> · {l.funil}</span> : null}</div>}
+                  {l.pagina && <div><span className="text-slate-500">Página: </span>{l.pagina}</div>}
+                  {l.falta && <div className="text-amber-200"><span className="text-slate-500">Falta: </span>{l.falta}</div>}
+                </div>
+
+                {open && (
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg bg-white/[.03] p-3 text-xs text-slate-300">
+                    {[['Coletada em', dataBR(l.data_coleta)], ['Critério', l.criterio], ['Anúncio mais antigo ativo', l.inicio_mais_antigo_ativo && dataBR(l.inicio_mais_antigo_ativo)],
+                      ['Ativos na página', l.anuncios_ativos_pagina], ['Duplicações (máx.)', l.duplicacoes_max], ['Busca usada', l.busca_usada],
+                      ['Posição na busca', l.posicao_na_busca], ['ID do anúncio', l.id_anuncio_principal], ['ID da página', l.page_id], ['Destino', l.destino]]
+                      .filter(([, v]) => v).map(([k, v]) => (
+                        <div key={k} className="min-w-0"><span className="text-slate-500">{k}: </span><span className="break-words">{v}</span></div>
+                      ))}
+                  </div>
+                )}
+
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                  {l.swipe_id ? (
+                    <Button size="sm" onClick={irSwipe} className="text-violet-200">✓ No Swipe · abrir</Button>
+                  ) : (
+                    <Button size="sm" variant="primary" disabled={enviando === l.chave} onClick={() => enviar(l)}>
+                      {enviando === l.chave ? 'Mandando…' : '➕ Mandar pro Swipe'}
+                    </Button>
+                  )}
+                  {bib && <a href={bib} target="_blank" rel="noopener noreferrer" className="text-sm text-sky-300 hover:underline">Biblioteca ↗</a>}
+                  {destino && <a href={destino} target="_blank" rel="noopener noreferrer" className="text-sm text-slate-400 hover:underline">Destino ↗</a>}
+                  <button onClick={() => setAberta(open ? null : l.chave)} className="ml-auto text-xs text-slate-500 hover:text-slate-300">{open ? 'menos detalhes' : 'mais detalhes'}</button>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+      <p className="px-1 text-xs text-slate-500">
+        Todo dia às 11h a rotina do Minerador procura ofertas novas na Biblioteca de Anúncios e acrescenta aqui, sem repetir as que já foram mineradas.
+        "Mandar pro Swipe" cria a oferta na coluna "Ofertas Mineradas" do Swipe UGW.
+      </p>
+    </div>
+  )
+}
+
+export function SwipeView() {
+  const pronto = useSwipeNaCentral()
+  return (
+    <div>
+      {pronto && (
+        <iframe title="Swipe UGW" src="./swipe/index.html"
+          className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
+          style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
+      )}
+      {IS_DEMO && <p className="mt-2 px-1 text-xs text-slate-500">Modo demonstração: o Swipe guarda só neste navegador.</p>}
+    </div>
+  )
+}
