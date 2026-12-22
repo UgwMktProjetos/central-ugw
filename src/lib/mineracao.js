@@ -173,3 +173,11 @@ export function useMinerador() {
 
   return { linhas, erro, mandarProSwipe, recarregar: carregar }
 }
+
+/** Quantas ofertas há no Swipe (para a página de entrada da Mineração). No modo demonstração: null. */
+export async function contarSwipe() {
+  if (IS_DEMO || !supabase) return null
+  const { count, error } = await supabase.from('swipe_docs').select('path', { count: 'exact', head: true }).like('path', 'offers/%')
+  if (error) throw new Error(error.message)
+  return count
+}

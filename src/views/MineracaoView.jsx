@@ -1,9 +1,9 @@
-// Mineração: duas seções (abas no topo).
-//  • Minerador: as ofertas que a rotina das 11h acha na Biblioteca de Anúncios (tabela mineracao_ofertas).
-//  • Swipe UGW: o kanban das ofertas que o time vai modelar (public/swipe/index.html num iframe, dados em swipe_docs).
-import { useMemo, useState } from 'react'
+// Mineração: página de entrada (#/mineracao) com duas páginas próprias.
+//  • Minerador (#/minerador): as ofertas que a rotina das 11h acha na Biblioteca de Anúncios (tabela mineracao_ofertas).
+//  • Swipe UGW (#/swipe): o kanban das ofertas que o time vai modelar (public/swipe/index.html num iframe, dados em swipe_docs).
+import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, Empty, Input, Select } from '../components/ui'
-import { useMinerador, useSwipeNaCentral } from '../lib/mineracao'
+import { contarSwipe, useMinerador, useSwipeNaCentral } from '../lib/mineracao'
 import { IS_DEMO } from '../lib/store'
 import { cx } from '../lib/utils'
 
@@ -18,7 +18,60 @@ const rotuloDia = (d) => {
   return dataBR(d)
 }
 
-export default function MineracaoView({ irSwipe }) {
+const Voltar = ({ nav }) => (
+  <button onClick={() => nav('mineracao')} className="text-sm text-slate-400 hover:text-slate-200">← Mineração</button>
+)
+
+// ---------------------------------------------------------------- página de entrada
+export default function MineracaoView({ nav }) {
+  const { linhas } = useMinerador()
+  const [swipe, setSwipe] = useState(null)
+  useEffect(() => { contarSwipe().then(setSwipe).catch(() => setSwipe(null)) }, [])
+  const ultimoDia = useMemo(() => [...new Set((linhas ?? []).map((l) => l.data_coleta))].sort().pop(), [linhas])
+  const doDia = (linhas ?? []).filter((l) => l.data_coleta === ultimoDia)
+
+  const cartoes = [
+    {
+      key: 'minerador', icone: '⛏', nome: 'Minerador', cor: 'bg-orange-400/15 ring-orange-400/30',
+      texto: 'Ofertas escaladas de infoprodutos que a rotina das 11h encontra na Biblioteca de Anúncios, com os sinais de que vendem e a pontuação de cada uma.',
+      info: linhas === null ? 'Carregando…' : ultimoDia
+        ? `${doDia.length} ofertas na coleta de ${rotuloDia(ultimoDia).toLowerCase() === 'hoje' ? 'hoje' : dataBR(ultimoDia)} · ${doDia.filter((l) => l.status === 'aprovada').length} aprovadas`
+        : 'Nenhuma coleta ainda',
+    },
+    {
+      key: 'swipe', icone: '🗂', nome: 'Swipe UGW', cor: 'bg-violet-400/15 ring-violet-400/30',
+      texto: 'Swipe file das ofertas para o X1: salvar a oferta minerada, analisar, montar o funil, revisar, subir o teste e decidir se mata ou escala.',
+      info: swipe == null ? (IS_DEMO ? 'Demonstração: guarda só neste navegador' : 'Carregando…') : `${swipe} ofertas no Swipe`,
+    },
+  ]
+
+  return (
+    <div className="max-w-5xl">
+      <div className="grid gap-4 md:grid-cols-2">
+        {cartoes.map((c) => (
+          <button key={c.key} onClick={() => nav(c.key)}
+            className="group flex flex-col rounded-2xl bg-white/[.03] p-6 text-left ring-1 ring-white/10 transition hover:bg-white/[.06] hover:ring-white/25">
+            <div className="flex items-start gap-4">
+              <div className={cx('grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-3xl ring-1', c.cor)}>{c.icone}</div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <h2 className="text-lg font-semibold">{c.nome}</h2>
+                <p className="text-sm text-slate-400">{c.texto}</p>
+              </div>
+            </div>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
+              <span className="text-sm text-slate-300">{c.info}</span>
+              <span className="shrink-0 whitespace-nowrap rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-black group-hover:bg-slate-200">Abrir {c.nome} →</span>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Minerador
+export function MineradorView({ nav }) {
+  const irSwipe = () => nav('swipe')
   const { linhas, erro, mandarProSwipe } = useMinerador()
   const [dia, setDia] = useState('')
   const [status, setStatus] = useState('')
@@ -60,6 +113,7 @@ export default function MineracaoView({ irSwipe }) {
 
   return (
     <div className="max-w-6xl space-y-4">
+      <Voltar nav={nav} />
       {erro && (
         <Card className="p-4 text-sm text-amber-200 ring-amber-400/40">
           Não consegui ler as ofertas ({erro}). Confira se o script <b>69_mineracao_swipe.sql</b> foi rodado no Supabase.
@@ -175,14 +229,15 @@ export default function MineracaoView({ irSwipe }) {
   )
 }
 
-export function SwipeView() {
+export function SwipeView({ nav }) {
   const pronto = useSwipeNaCentral()
   return (
-    <div>
+    <div className="space-y-3">
+      <Voltar nav={nav} />
       {pronto && (
         <iframe title="Swipe UGW" src="./swipe/index.html"
           className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
-          style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
+          style={{ height: 'calc(100vh - 200px)', minHeight: 560 }} />
       )}
       {IS_DEMO && <p className="mt-2 px-1 text-xs text-slate-500">Modo demonstração: o Swipe guarda só neste navegador.</p>}
     </div>

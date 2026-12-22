@@ -27,7 +27,7 @@ import PostitsView from './views/PostitsView'
 import RotinasView from './views/RotinasView'
 import TestesConexaoView from './views/TestesConexaoView'
 import FrotaView from './views/FrotaView'
-import MineracaoView, { SwipeView } from './views/MineracaoView'
+import MineracaoView, { MineradorView, SwipeView } from './views/MineracaoView'
 import { useFrota } from './lib/frota'
 import { TestesProvider } from './lib/testes'
 import { FinanceProvider, useFinance } from './lib/finance'
@@ -225,7 +225,8 @@ const NAV = [
   { key: 'lucro', label: 'Lucro', title: 'Distribuição de Lucro', icon: '÷', area: 'ugw', fin: true, grupo: 'faturamento' },
   { key: 'caixa', label: 'Caixa', title: 'Caixa', icon: '▣', area: 'ugw', fin: true },
   { key: 'mineracao', label: 'Mineração', title: 'Mineração', icon: '⛏', area: 'ugw' },
-  { key: 'swipe', label: 'Swipe UGW', title: 'Mineração', icon: '⛏', area: 'ugw', grupo: 'mineracao' },
+  { key: 'minerador', label: 'Minerador', title: 'Minerador', icon: '⛏', area: 'ugw', grupo: 'mineracao' },
+  { key: 'swipe', label: 'Swipe UGW', title: 'Swipe UGW', icon: '⛏', area: 'ugw', grupo: 'mineracao' },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
   { key: 'frota', label: 'Frota de Aparelhos', title: 'Frota de Aparelhos', icon: '▯' },
@@ -252,7 +253,6 @@ const ABAS = {
   aquecimento: [['aquecimento', 'Aquecendo', 'bg-green-500'], ['quebra', 'Quebra Galho', 'bg-teal-400'], ['fortes', 'Chips Fortes', 'bg-blue-500']],
   historico: [['historico', 'Todos os Eventos'], ['vistos', 'Vistos Hoje']],
   notas: [['notas', 'Minhas Anotações'], ['testes', 'Testes de Conexão']],
-  mineracao: [['mineracao', '⛏ Minerador'], ['swipe', '🗂 Swipe UGW']],
   faturamento: [['faturamento', 'Diário'], ['metas', 'Metas do Mês'], ['lucro', 'Distribuição de Lucro']],
 }
 const grupoDe = (view) => NAV.find((n) => n.key === view)?.grupo ?? view
@@ -333,7 +333,7 @@ function Shell() {
             <SideItem active={route.view === 'caixa'} onClick={() => nav('caixa')} icon="▣" label="Caixa" />
           </Pasta>
         )}
-        <SideItem active={route.view === 'mineracao' || route.view === 'swipe'} onClick={() => nav('mineracao')} icon="⛏" label="Mineração" />
+        <SideItem active={['mineracao', 'minerador', 'swipe'].includes(route.view)} onClick={() => nav('mineracao')} icon="⛏" label="Mineração" />
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
         <SideItem active={route.view === 'numeros'} onClick={() => nav('numeros')} icon="▤" label="Todos os Números" />
@@ -426,8 +426,9 @@ function Shell() {
         {route.view === 'metas' && <Metas />}
         {route.view === 'lucro' && <Lucro />}
         {route.view === 'caixa' && <Caixa />}
-        {route.view === 'mineracao' && <MineracaoView irSwipe={() => nav('swipe')} />}
-        {route.view === 'swipe' && <SwipeView />}
+        {route.view === 'mineracao' && <MineracaoView nav={nav} />}
+        {route.view === 'minerador' && <MineradorView nav={nav} />}
+        {route.view === 'swipe' && <SwipeView nav={nav} />}
         {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
         {route.view === 'numeros' && <NumbersView />}
         {route.view === 'frota' && <FrotaView />}
