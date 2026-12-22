@@ -19,6 +19,7 @@ export const ERROS = [
   'Código Não Chega',
   'Erro de Segurança',
   'Não Conecta',
+  'QR Code Não Conecta',
   'Caiu em Menos de 12 Horas',
   'Desconectou',
   'Caiu para Análise',
