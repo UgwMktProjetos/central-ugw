@@ -1,15 +1,11 @@
 // Mineração: página de entrada (#/mineracao) com duas páginas próprias.
 //  • Minerador (#/minerador): as ofertas que a rotina das 11h acha na Biblioteca de Anúncios (tabela mineracao_ofertas).
-//  • Swipe UGW (#/swipe): atalho para o Swipe UGW do Claude (o oficial, desde 23/12). A cópia antiga (public/swipe + swipe_docs) não é mais aberta.
-import { useMemo, useState } from 'react'
+//  • Swipe UGW (#/swipe): o kanban das ofertas que o time vai modelar (public/swipe/index.html num iframe, dados em swipe_docs).
+import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, Empty, Input, Select } from '../components/ui'
-import { useMinerador } from '../lib/mineracao'
+import { contarSwipe, useMinerador, useSwipeNaCentral } from '../lib/mineracao'
 import { IS_DEMO } from '../lib/store'
 import { cx } from '../lib/utils'
-
-// O Swipe oficial é o do Claude; a Central só leva até ele.
-export const SWIPE_URL = 'https://claude.ai/artifact/DMZGS1ovmgopXeCumHAWEH'
-export const abrirSwipe = () => window.open(SWIPE_URL, '_blank', 'noopener')
 
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—')
 const linkSeguro = (u) => (/^https?:\/\//i.test(String(u ?? '')) ? u : null)
@@ -26,6 +22,8 @@ const rotuloDia = (d) => {
 // ---------------------------------------------------------------- página de entrada
 export default function MineracaoView({ nav }) {
   const { linhas } = useMinerador()
+  const [swipe, setSwipe] = useState(null)
+  useEffect(() => { contarSwipe().then(setSwipe).catch(() => setSwipe(null)) }, [])
   const ultimoDia = useMemo(() => [...new Set((linhas ?? []).map((l) => l.data_coleta))].sort().pop(), [linhas])
   const doDia = (linhas ?? []).filter((l) => l.data_coleta === ultimoDia)
 
@@ -40,7 +38,7 @@ export default function MineracaoView({ nav }) {
     {
       key: 'swipe', icone: '🗂', nome: 'Swipe UGW', cor: 'bg-violet-400/15 ring-violet-400/30',
       texto: 'Swipe file das ofertas para o X1: salvar a oferta minerada, analisar, montar o funil, revisar, subir o teste e decidir se mata ou escala.',
-      info: 'Abre o Swipe do Claude numa aba nova', abrir: abrirSwipe,
+      info: swipe == null ? (IS_DEMO ? 'Demonstração: guarda só neste navegador' : 'Carregando…') : `${swipe} ofertas no Swipe`,
     },
   ]
 
@@ -48,7 +46,7 @@ export default function MineracaoView({ nav }) {
     <div className="max-w-5xl">
       <div className="grid gap-4 md:grid-cols-2">
         {cartoes.map((c) => (
-          <button key={c.key} onClick={() => (c.abrir ? c.abrir() : nav(c.key))}
+          <button key={c.key} onClick={() => nav(c.key)}
             className="group flex flex-col rounded-2xl bg-white/[.03] p-6 text-left ring-1 ring-white/10 transition hover:bg-white/[.06] hover:ring-white/25">
             <div className="flex items-start gap-4">
               <div className={cx('grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-3xl ring-1', c.cor)}>{c.icone}</div>
@@ -70,7 +68,7 @@ export default function MineracaoView({ nav }) {
 
 // ---------------------------------------------------------------- Minerador
 export function MineradorView({ nav }) {
-  const irSwipe = abrirSwipe
+  const irSwipe = () => nav('swipe')
   const { linhas, erro, mandarProSwipe } = useMinerador()
   const [dia, setDia] = useState('')
   const [status, setStatus] = useState('')
@@ -274,19 +272,16 @@ export function MineradorView({ nav }) {
   )
 }
 
-export function SwipeView() {
+export function SwipeView({ nav }) {
+  const pronto = useSwipeNaCentral()
   return (
-    <div className="max-w-2xl">
-      <Card className="space-y-4 p-6">
-        <div className="flex items-start gap-4">
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-violet-400/15 text-3xl ring-1 ring-violet-400/30">🗂</div>
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold">Swipe UGW</h2>
-            <p className="text-sm text-slate-400">O Swipe é um só: o do Claude. Esta aba é um atalho para ele, que abre numa aba nova.</p>
-          </div>
-        </div>
-        <Button onClick={abrirSwipe} className="w-full justify-center bg-white font-semibold text-black hover:bg-slate-200">Abrir o Swipe UGW →</Button>
-      </Card>
+    <div className="space-y-3">
+      {pronto && (
+        <iframe title="Swipe UGW" src="./swipe/index.html"
+          className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
+          style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
+      )}
+      {IS_DEMO && <p className="mt-2 px-1 text-xs text-slate-500">Modo demonstração: o Swipe guarda só neste navegador.</p>}
     </div>
   )
 }
