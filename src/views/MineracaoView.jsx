@@ -272,12 +272,16 @@ export function MineradorView({ nav }) {
   )
 }
 
+// ?v= muda a cada publicação: o navegador não reaproveita um Swipe velho do cache
+// eslint-disable-next-line no-undef
+const SWIPE_SRC = `./swipe/index.html?v=${typeof __BUILD__ === 'undefined' ? Date.now() : __BUILD__}`
+
 export function SwipeView({ nav }) {
   const pronto = useSwipeNaCentral()
   return (
     <div className="space-y-3">
       {pronto && (
-        <iframe title="Swipe UGW" src="./swipe/index.html" allow="clipboard-write"
+        <iframe title="Swipe UGW" src={SWIPE_SRC} allow="clipboard-write"
           className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
           style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
       )}
