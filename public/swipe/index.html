@@ -858,11 +858,19 @@ function textoPedido(o){ const ok=u=>/^https:\/\//i.test(u||''); const refs=[...
     refs.length&&('\nReferências:\n'+refs.map(u=>'• '+u).join('\n')),
     cri.length&&('\nCriativos do concorrente:\n'+cri.map((c,i)=>`${i+1}. ${c.formato?'['+c.formato+'] ':''}${c.gancho?'Gancho: '+c.gancho:''}${c.copy?(c.gancho?' — ':'')+'Copy: '+c.copy:''}${ok(c.link)?' ('+c.link+')':''}`).join('\n'))
   ].filter(Boolean).join('\n'); }
-async function levarPauta(o){ const txt=textoPedido(o); let copiou=true; try{ await navigator.clipboard.writeText(txt); }catch{ copiou=false; }
+// dados do pedido num código no fim do texto copiado: a Pauta lê esse código ao colar (Ctrl+V) e abre o formulário preenchido
+function codigoPedido(o){ const ok=u=>/^https:\/\//i.test(u||'');
+  const d={v:1, oferta:o.nome||'Oferta', ofertaId:String(o.id||''), chave:'central:'+o.id+':'+((o.criacao?.n||0)+1),
+    briefing:textoPedido(o).split('\n').slice(1).join('\n').replace(/\n?Referências:\n(• .*\n?)*/,'\n').replace(/\n{3,}/g,'\n\n').trim(),
+    refs:[...new Set([o.linkBiblioteca,o.link,o.paginaLink,...o.criativos.filter(c=>c.origem==='concorrente').map(c=>c.link)].filter(ok))].slice(0,30),
+    criativos:o.criativos.filter(c=>c.origem==='concorrente'&&(c.gancho||c.copy||c.link)).slice(0,30).map(c=>({gancho:c.gancho||'',copy:c.copy||'',link:ok(c.link)?c.link:'',formato:c.formato||''}))};
+  const b=new TextEncoder().encode(JSON.stringify(d)); let bin=''; b.forEach(x=>bin+=String.fromCharCode(x));
+  return 'UGWPEDIDO1:'+btoa(bin); }
+async function levarPauta(o){ const txt=textoPedido(o)+'\n\n(código para a Pauta, não apague) '+codigoPedido(o); let copiou=true; try{ await navigator.clipboard.writeText(txt); }catch{ copiou=false; }
   const ab=window.open(PAUTA,'_blank','noopener');
   o.criacao={n:(o.criacao?.n||0)+1, em:new Date().toISOString()}; await saveOffer(o); renderSeguro();
   if(!copiou){ await dlgCopiarPedido(txt); return; }
-  toast(ab?'Pedido copiado ✔ Cole na Pauta que abriu':'Pedido copiado ✔ Abra a Pauta e cole'); }
+  toast(ab?'Pedido copiado ✔ Na Pauta que abriu, aperte Ctrl+V':'Pedido copiado ✔ Abra a Pauta e aperte Ctrl+V'); }
 function dlgCopiarPedido(txt){ return new Promise(res=>{ showModal(`<h2>🎬 Pedido para a Pauta de Criação</h2><p class="mut">Não deu para copiar sozinho. Copie o texto abaixo e cole na <a href="${PAUTA}" target="_blank" rel="noopener" style="color:var(--ac2)">Pauta de Criação</a>.</p><textarea readonly style="min-height:240px" onfocus="this.select()">${esc(txt)}</textarea><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="pri" data-act="dlgSim">Fechar</button></div>`); ui.dlgRes=res; }); }
 const ACOES = {
   async criacao(){ const o=curOffer(); if(!o) return; if(o.criacao?.n && !(await dlgConfirm('Essa oferta já foi mandada para a Pauta. Mandar outro pedido?','Mandar outro'))) return; levarPauta(o); },
