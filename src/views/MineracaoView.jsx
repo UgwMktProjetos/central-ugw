@@ -277,7 +277,7 @@ export function SwipeView({ nav }) {
   return (
     <div className="space-y-3">
       {pronto && (
-        <iframe title="Swipe UGW" src="./swipe/index.html"
+        <iframe title="Swipe UGW" src="./swipe/index.html" allow="clipboard-write"
           className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
           style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
       )}
