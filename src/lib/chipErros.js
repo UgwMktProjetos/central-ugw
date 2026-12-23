@@ -24,6 +24,7 @@ export const ERROS = [
   'Desconectou',
   'Caiu para Análise',
   'Tomou Restrição',
+  'Restrito na BM',
   'Caiu ao Trocar de App',
   'Outro',
 ]
