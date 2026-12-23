@@ -107,10 +107,10 @@ export function useSwipeNaCentral() {
 }
 
 // ---------------------------------------------------------------- Minerador
-const DEMO_KEY = 'cc-mineracao-demo-v1'
+const DEMO_KEY = 'cc-mineracao-demo-v2'
 const DEMO = [
-  { chave: 'ex1', data_coleta: new Date().toISOString().slice(0, 10), status: 'aprovada', oferta: 'Exemplo: app de receitas de crochê', nicho: 'Artesanato', tipo: 'DIRETO', subtipo: 'Quiz → Checkout', preco: 'R$ 13,90', criterio: 'A', pontuacao: 68, classificacao: 'Escalada', pagina: 'Página exemplo', link_biblioteca: 'https://www.facebook.com/ads/library/', inicio_mais_antigo_ativo: '2026-08-16', dias_no_ar: 128, anuncios_ativos_oferta: '57', duplicacoes_max: '2', busca_usada: 'receitas em pdf', funil: 'Anúncio → quiz → oferta', destino: 'quiz.exemplo.com' },
-  { chave: 'ex2', data_coleta: new Date().toISOString().slice(0, 10), status: 'aprovada', oferta: 'Exemplo: saladas no pote em PDF', nicho: 'Receitas / renda extra', tipo: 'X1', subtipo: 'X1 direto', preco: 'não identificado', criterio: 'A', pontuacao: 60, classificacao: 'Escalada', pagina: 'Página exemplo 2', link_biblioteca: 'https://www.facebook.com/ads/library/', dias_no_ar: 75, anuncios_ativos_oferta: '22', funil: 'Anúncio → WhatsApp' },
+  { chave: 'ex1', data_coleta: new Date().toISOString().slice(0, 10), status: 'aprovada', oferta: 'Exemplo: app de receitas de crochê', nicho: 'Artesanato', tipo: 'DIRETO', subtipo: 'Quiz → Checkout', preco: 'R$ 13,90', criterio: 'A', pontuacao: 68, classificacao: 'Escalada', pagina: 'Página exemplo', link_biblioteca: 'https://www.facebook.com/ads/library/', inicio_mais_antigo_ativo: '2026-08-16', dias_no_ar: 128, anuncios_ativos_oferta: '57', duplicacoes_max: '2', busca_usada: 'receitas em pdf', funil: 'Anúncio → quiz → oferta', destino: 'quiz.exemplo.com', resumo: 'App com mais de 2.000 receitas de crochê, contador de carreiras e calculadora de preço. O anúncio leva a um quiz e depois à oferta.' },
+  { chave: 'ex2', data_coleta: new Date().toISOString().slice(0, 10), status: 'aprovada', oferta: 'Exemplo: saladas no pote em PDF', nicho: 'Receitas / renda extra', tipo: 'X1', subtipo: 'X1 direto', preco: 'não identificado', criterio: 'A', pontuacao: 60, classificacao: 'Escalada', pagina: 'Página exemplo 2', resumo: 'PDF de receitas de saladas no pote para fazer e vender. A pessoa recebe no WhatsApp e paga no Pix depois.', link_biblioteca: 'https://www.facebook.com/ads/library/', dias_no_ar: 75, anuncios_ativos_oferta: '22', funil: 'Anúncio → WhatsApp' },
   { chave: 'ex3', data_coleta: new Date(Date.now() - 86400000).toISOString().slice(0, 10), status: 'observação', oferta: 'Exemplo: desafio 21 dias', nicho: 'Emagrecimento', tipo: 'não confirmado', pontuacao: 30, classificacao: 'Validada, escala baixa', pagina: 'Página exemplo 3', dias_no_ar: 20, anuncios_ativos_oferta: '4', falta: 'destino não abriu' },
 ]
 const lerDemo = () => { try { return JSON.parse(localStorage.getItem(DEMO_KEY)) ?? DEMO } catch { return DEMO } }
@@ -152,7 +152,7 @@ export function useMinerador() {
     const oferta = {
       id: uid(), nome: l.oferta, status: 'minerada', pais: 'Brasil', moeda: 'BRL', prioridade: 'media',
       mineradaEm: agora, statusDesde: agora,
-      oferta: [l.subtipo || l.tipo, l.preco].filter(Boolean).join(' · '),
+      oferta: l.resumo || [l.subtipo || l.tipo, l.preco].filter(Boolean).join(' · '),
       link: l.link_biblioteca || '', linkBiblioteca: l.link_biblioteca || '',
       pagina: l.pagina || '', nicho: l.nicho || '',
       sinais: { x1: l.tipo === 'X1' ? 'sim' : l.tipo === 'DIRETO' ? 'nao' : '', maisAntigo: l.inicio_mais_antigo_ativo || '' },

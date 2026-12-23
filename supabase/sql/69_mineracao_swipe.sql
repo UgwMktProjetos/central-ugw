@@ -52,6 +52,7 @@ exception when duplicate_object then null; end $$;
 
 -- 4) A rotina das 11h (no PC, sem login) manda o CSV por aqui (Copiloto/mineracao/enviar-central.js).
 --    O segredo fica só no PC (central.json); o banco guarda o sha256 dele em mineracao_config.
+alter table public.mineracao_ofertas add column if not exists resumo text;  -- mini resumo da oferta
 create table if not exists public.mineracao_config (id int primary key default 1 check (id = 1), segredo_sha256 text);
 alter table public.mineracao_config enable row level security;  -- sem políticas: ninguém lê pela API
 insert into public.mineracao_config (id, segredo_sha256) values (1, null) on conflict (id) do nothing;
@@ -69,13 +70,13 @@ begin
     k := (r->>'data_coleta') || '|' || coalesce(nullif(r->>'id_anuncio_principal', ''), r->>'oferta');
     insert into mineracao_ofertas as m (chave, data_coleta, status, oferta, nicho, tipo, subtipo, preco, criterio, pontuacao,
       classificacao, pagina, page_id, link_biblioteca, id_anuncio_principal, inicio_mais_antigo_ativo, dias_no_ar,
-      anuncios_ativos_pagina, anuncios_ativos_oferta, duplicacoes_max, busca_usada, posicao_na_busca, funil, destino, falta)
+      anuncios_ativos_pagina, anuncios_ativos_oferta, duplicacoes_max, busca_usada, posicao_na_busca, funil, destino, falta, resumo)
     values (k, (r->>'data_coleta')::date, r->>'status', r->>'oferta', r->>'nicho', r->>'tipo', r->>'subtipo', r->>'preco',
       r->>'criterio', nullif(regexp_replace(coalesce(r->>'pontuacao', ''), '\D', '', 'g'), '')::int, r->>'classificacao',
       r->>'pagina', r->>'page_id', r->>'link_biblioteca', r->>'id_anuncio_principal', r->>'inicio_mais_antigo_ativo',
       nullif(regexp_replace(coalesce(r->>'dias_no_ar', ''), '\D', '', 'g'), '')::int, r->>'anuncios_ativos_pagina',
       r->>'anuncios_ativos_oferta', r->>'duplicacoes_max', r->>'busca_usada', r->>'posicao_na_busca', r->>'funil',
-      r->>'destino', r->>'falta')
+      r->>'destino', r->>'falta', nullif(trim(coalesce(r->>'resumo', '')), ''))
     on conflict (chave) do update set status = excluded.status, oferta = excluded.oferta, nicho = excluded.nicho,
       tipo = excluded.tipo, subtipo = excluded.subtipo, preco = excluded.preco, criterio = excluded.criterio,
       pontuacao = excluded.pontuacao, classificacao = excluded.classificacao, pagina = excluded.pagina,
@@ -83,10 +84,12 @@ begin
       inicio_mais_antigo_ativo = excluded.inicio_mais_antigo_ativo, dias_no_ar = excluded.dias_no_ar,
       anuncios_ativos_pagina = excluded.anuncios_ativos_pagina, anuncios_ativos_oferta = excluded.anuncios_ativos_oferta,
       duplicacoes_max = excluded.duplicacoes_max, busca_usada = excluded.busca_usada,
-      posicao_na_busca = excluded.posicao_na_busca, funil = excluded.funil, destino = excluded.destino, falta = excluded.falta;
+      posicao_na_busca = excluded.posicao_na_busca, funil = excluded.funil, destino = excluded.destino, falta = excluded.falta,
+      resumo = coalesce(excluded.resumo, m.resumo);
     n := n + 1;
   end loop;
   return n;
 end $$;
 revoke all on function public.mineracao_importar(text, jsonb) from public;
 grant execute on function public.mineracao_importar(text, jsonb) to anon, authenticated;
+

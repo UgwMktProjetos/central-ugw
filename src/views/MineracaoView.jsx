@@ -87,7 +87,7 @@ export function MineradorView({ nav }) {
       .filter((l) => !status || (status === 'aprovada' ? l.status === 'aprovada' : l.status !== 'aprovada'))
       .filter((l) => !soSwipe || l.swipe_id)
       .filter((l) => !tipo || (tipo === 'outro' ? !['X1', 'DIRETO'].includes(l.tipo) : l.tipo === tipo))
-      .filter((l) => !b || [l.oferta, l.nicho, l.pagina, l.destino, l.busca_usada].some((x) => String(x ?? '').toLowerCase().includes(b)))
+      .filter((l) => !b || [l.oferta, l.nicho, l.pagina, l.destino, l.busca_usada, l.resumo].some((x) => String(x ?? '').toLowerCase().includes(b)))
       .sort((a, b2) => (a.status === b2.status ? 0 : a.status === 'aprovada' ? -1 : 1) || (b2.pontuacao ?? -1) - (a.pontuacao ?? -1))
   }, [linhas, diaAtual, status, tipo, busca, soSwipe])
 
@@ -216,6 +216,12 @@ export function MineradorView({ nav }) {
                     </div>
                   </div>
                 </div>
+
+                {l.resumo && (
+                  <p className="rounded-lg bg-white/[.03] px-3 py-2 text-sm leading-relaxed text-slate-300 ring-1 ring-white/5">
+                    <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-orange-300/90">O que é</span>{l.resumo}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg bg-white/[.03] px-2 py-1.5"><div className="text-[10px] uppercase text-slate-500">No ar</div><div className="font-semibold tabular-nums">{l.dias_no_ar != null ? `${l.dias_no_ar} dias` : '—'}</div></div>
