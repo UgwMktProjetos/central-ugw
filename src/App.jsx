@@ -29,6 +29,8 @@ import TestesConexaoView from './views/TestesConexaoView'
 import FrotaView from './views/FrotaView'
 import ChipErrosView from './views/ChipErrosView'
 import MineracaoView, { MineradorView, SwipeView } from './views/MineracaoView'
+import PautaView, { PautaFrame } from './views/PautaView'
+import { entrarNaCriacao } from './lib/pauta'
 import { useFrota } from './lib/frota'
 import { TestesProvider } from './lib/testes'
 import { FinanceProvider, useFinance } from './lib/finance'
@@ -45,7 +47,14 @@ import Caixa from './views/finance/Caixa'
 const params = new URLSearchParams(window.location.search)
 if (params.get('convite')) localStorage.setItem('cc-invite', params.get('convite'))
 // nome do sócio no link de convite (?convite=...&nome=João) — vira o nome dele no app
-if (params.get('nome')) localStorage.setItem('cc-invite-name', params.get('nome'))
+if (params.get('nome') && !params.get('criacao')) localStorage.setItem('cc-invite-name', params.get('nome'))
+// convite da equipe de criação (?criacao=<código>&papel=copy|edicao): ela entra só na Pauta de Criação
+if (params.get('criacao')) {
+  localStorage.setItem('cc-criacao', params.get('criacao'))
+  localStorage.setItem('cc-criacao-papel', params.get('papel') === 'edicao' ? 'edicao' : 'copy')
+  if (params.get('nome')) localStorage.setItem('cc-criacao-nome', params.get('nome'))
+  localStorage.removeItem('cc-invite'); localStorage.removeItem('cc-invite-name')
+}
 // voltou pelo link de "Esqueci minha senha" → depois de entrar, o app pede a senha nova
 if (params.get('recuperar')) {
   sessionStorage.setItem('cc-recover', '1')
@@ -56,6 +65,7 @@ if (params.get('recuperar')) {
 export default function App() {
   const [user, setUser] = useState(undefined)
   const [member, setMember] = useState(undefined)
+  const [criacao, setCriacao] = useState(null) // { nome, papel } quando é da equipe de criação
 
   useEffect(() => {
     backend.getSession().then(setUser)
@@ -63,20 +73,26 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!user) { setMember(undefined); return }
-    if (IS_DEMO) { setMember(true); return }
+    if (!user) { setMember(undefined); setCriacao(null); return }
+    // demonstração: ?demo_criacao=1 mostra a Central como a equipe de criação vê (só a Pauta)
+    if (IS_DEMO) { if (params.get('demo_criacao')) { setCriacao({ nome: 'Editora (demo)', papel: 'edicao' }); setMember(false) } else setMember(true); return }
     ;(async () => {
       try {
         if (await backend.isMember()) return setMember(true)
-        const ok = await backend.joinTeam(localStorage.getItem('cc-invite') ?? '', localStorage.getItem('cc-invite-name') ?? '')
-        if (ok) { localStorage.removeItem('cc-invite'); localStorage.removeItem('cc-invite-name') }
-        setMember(!!ok)
+        if (!localStorage.getItem('cc-criacao')) {
+          const ok = await backend.joinTeam(localStorage.getItem('cc-invite') ?? '', localStorage.getItem('cc-invite-name') ?? '')
+          if (ok) { localStorage.removeItem('cc-invite'); localStorage.removeItem('cc-invite-name'); return setMember(true) }
+        }
+        const c = await entrarNaCriacao()
+        if (c) setCriacao(c)
+        setMember(false)
       } catch { setMember(false) }
     })()
   }, [user])
 
   if (user === undefined || (user && member === undefined)) return <Splash />
   if (!user) return <Login />
+  if (!member && criacao) return <SoPauta user={user} eu={criacao} />
   if (!member) return <NoInvite />
   return (
     <StoreProvider user={user}>
@@ -135,7 +151,8 @@ function Logo({ className }) {
 }
 
 function Login() {
-  const invited = !!localStorage.getItem('cc-invite')
+  const convCriacao = !!localStorage.getItem('cc-criacao')
+  const invited = !!localStorage.getItem('cc-invite') || convCriacao
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   // quem chega pelo link de convite começa em "Criar conta"
@@ -171,7 +188,7 @@ function Login() {
                   className={cx('rounded-lg py-1.5', (mode === k || (mode === 'forgot' && k === 'signin')) ? 'bg-white/10 text-white' : 'text-slate-400')}>{l}</button>
               ))}
             </div>
-            {invited && mode === 'signup' && <p className="text-xs text-emerald-300">✓ Você foi convidado para a equipe. Crie sua conta com seu e-mail e uma senha.</p>}
+            {invited && mode === 'signup' && <p className="text-xs text-emerald-300">{convCriacao ? '✓ Você foi convidada para a Pauta de Criação da UGW. Crie sua conta com seu e-mail e uma senha.' : '✓ Você foi convidado para a equipe. Crie sua conta com seu e-mail e uma senha.'}</p>}
             {mode === 'forgot' && <p className="text-xs text-slate-300">Digite seu e-mail. Vamos mandar um link para você entrar e criar uma senha nova.</p>}
             <Input type="email" required autoFocus autoComplete="email" placeholder="seu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             {mode !== 'forgot' && (
@@ -193,6 +210,23 @@ function Login() {
             </p>
           </form>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** Equipe de criação (copywriter / editora): vê só a Pauta de Criação, nada da Central. */
+function SoPauta({ user, eu }) {
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <header className="flex items-center gap-3 px-4 h-14 border-b border-white/5">
+        <img src="logo-ugw.png" alt="UGW" className="h-7 w-auto mix-blend-screen" />
+        <span className="font-semibold">Pauta de Criação</span>
+        <span className="ml-auto text-xs text-slate-400 truncate">{eu.nome || user.email}</span>
+        <Button size="sm" onClick={() => backend.signOut()}>Sair</Button>
+      </header>
+      <div className="flex-1 p-2 sm:p-3">
+        <PautaFrame id={user.id} podeEditar={false} nome={eu.nome} altura="calc(100dvh - 56px - 24px)" />
       </div>
     </div>
   )
@@ -228,6 +262,7 @@ const NAV = [
   { key: 'mineracao', label: 'Mineração', title: 'Mineração', icon: '⛏', area: 'ugw' },
   { key: 'minerador', label: 'Minerador', title: 'Minerador', icon: '⛏', area: 'ugw', grupo: 'mineracao' },
   { key: 'swipe', label: 'Swipe UGW', title: 'Swipe UGW', icon: '⛏', area: 'ugw', grupo: 'mineracao' },
+  { key: 'pauta', label: 'Pauta de Criação', title: 'Pauta de Criação', icon: '🎬', area: 'ugw', grupo: 'mineracao' },
   { key: 'painel', label: 'Painel', title: 'Painel da Contingência', icon: '◧', prim: true },
   { key: 'numeros', label: 'Todos os Números', title: 'Todos os Números', icon: '▤' },
   { key: 'frota', label: 'Frota de Aparelhos', title: 'Frota de Aparelhos', icon: '▯' },
@@ -338,6 +373,7 @@ function Shell() {
         <Pasta label="Mineração" open={pastas?.min ?? true} onToggle={() => togglePasta('min')}>
           <SideItem active={route.view === 'minerador'} onClick={() => nav('minerador')} icon="⛏" label="Minerador" />
           <SideItem active={route.view === 'swipe'} onClick={() => nav('swipe')} icon="🗂" label="Swipe UGW" />
+          <SideItem active={route.view === 'pauta'} onClick={() => nav('pauta')} icon="🎬" label="Pauta de Criação" />
         </Pasta>
         <Pasta label="Contingência" open={pastas?.cont ?? true} onToggle={() => togglePasta('cont')} hot={urgent}>
         <SideItem active={route.view === 'painel'} onClick={() => nav('painel')} icon="◧" label="Painel" />
@@ -389,7 +425,7 @@ function Shell() {
         </div>
       </header>
 
-      <main className={cx(route.view === 'swipe' ? 'px-2 pt-2 pb-24 sm:px-3 lg:pb-3' : 'px-4 py-4 pb-28 lg:pb-8', route.view === 'ajustes' ? 'max-w-[1400px]' : route.view === 'swipe' ? '' : 'max-w-[1900px]')}>
+      <main className={cx(['swipe', 'pauta'].includes(route.view) ? 'px-2 pt-2 pb-24 sm:px-3 lg:pb-3' : 'px-4 py-4 pb-28 lg:pb-8', route.view === 'ajustes' ? 'max-w-[1400px]' : ['swipe', 'pauta'].includes(route.view) ? '' : 'max-w-[1900px]')}>
         {/* aviso geral: número conectado na Leona e no ChipFlow ao mesmo tempo */}
         {derived.dual.length > 0 && area === 'cont' && (
           <div className="mb-4 rounded-xl bg-red-500/15 ring-1 ring-red-500/50 px-4 py-3 text-sm text-red-100">
@@ -434,6 +470,7 @@ function Shell() {
         {route.view === 'mineracao' && <MineracaoView nav={nav} />}
         {route.view === 'minerador' && <MineradorView nav={nav} />}
         {route.view === 'swipe' && <SwipeView nav={nav} />}
+        {route.view === 'pauta' && <PautaDaCentral />}
         {route.view === 'painel' && <Dashboard go={(s) => goStatus(s)} nav={nav} />}
         {route.view === 'numeros' && <NumbersView />}
         {route.view === 'frota' && <FrotaView />}
@@ -492,6 +529,12 @@ function Shell() {
 }
 
 /** pasta recolhível do menu lateral */
+function PautaDaCentral() {
+  const { data, user } = useStore()
+  const nome = data.members.find((m) => m.user_id === user.id)?.name
+  return <PautaView user={user} nome={nome} />
+}
+
 function Pasta({ label, open, onToggle, hot, sub, children }) {
   return (
     <div className={sub ? 'mt-1' : 'mt-2'}>

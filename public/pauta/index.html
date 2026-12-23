@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pauta de Criação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--pn:light-dark(#f6f6f7,#1d1f22);--cd:light-dark(#ffffff,#26292d);--bd:light-dark(#d3d5d9,#34383d);--ink:light-dark(#111214,#eceef1);--mut:light-dark(#5b6068,#9aa0a8);--ac:#ff4f00;--cp:#7c5cff;--vd:#0ea5e9;--ok:#16a34a;--bad:#dc2626;--off:light-dark(#dfe1e5,#33373c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;font-weight:600;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.15;margin:0 0 4px;font-weight:600}
+h3{font-size:13px;margin:0 0 10px;font-weight:600;color:var(--mut)}
+a{color:inherit}
+button{cursor:pointer;font:inherit;font-weight:500;border:1px solid var(--bd);background:var(--cd);color:var(--ink);border-radius:10px;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:hover{border-color:var(--mut)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ac{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.cp{background:var(--cp);color:#fff;border-color:var(--cp)}
+button.vd{background:var(--vd);color:#fff;border-color:var(--vd)}
+button.bad{color:var(--bad)}
+button.sm{min-height:34px;padding:0 10px;font-size:13px}
+button.lk{border:0;background:none;color:var(--mut);min-height:30px;padding:0 4px;font-size:12px;text-decoration:underline}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+input,textarea{width:100%;font:inherit;font-size:16px;background:var(--cd);color:var(--ink);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical;min-height:90px}
+label{display:block;font-size:13px;color:var(--mut);font-weight:500}
+label>input,label>textarea{margin-top:4px;color:var(--ink)}
+header{padding:22px 20px 14px;max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between}
+header p{margin:6px 0 0;color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar input{width:auto;min-width:160px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--cd)}
+.seg button{border:0;border-radius:0;min-height:42px;background:transparent}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.seg b{font-size:12px;font-weight:600;background:var(--ac);color:#fff;border-radius:99px;padding:0 6px;margin-left:2px}
+#aviso{max-width:1240px;margin:0 auto 10px;padding:0 20px;color:var(--mut);font-size:14px}
+#aviso:empty{display:none}
+main{max-width:1240px;margin:0 auto;padding:0 20px 32px}
+.agora{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;margin-bottom:22px}
+.pessoa{background:var(--cd);border:1px solid var(--bd);border-top:4px solid var(--c);border-radius:14px;padding:16px 18px}
+.pessoa .tt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pessoa .tt b{font-size:17px}
+.pessoa .falta{font-size:13px;color:var(--mut)}
+.pessoa .falta strong{font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.agoraL{margin-top:10px;display:grid;gap:6px}
+.ag{display:flex;align-items:center;gap:10px;justify-content:space-between;background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:10px;padding:8px 10px}
+.ag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag .n{font-weight:700;font-variant-numeric:tabular-nums;color:var(--c);flex:none}
+.prox{font-size:13px;color:var(--mut);margin-top:8px}
+.prox b{color:var(--ink)}
+.ofs{display:grid;gap:10px}
+.of{display:grid;grid-template-columns:minmax(160px,1.1fr) minmax(0,2fr) auto;gap:16px;align-items:center;background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:start;width:100%;white-space:normal;font-weight:400}
+.of:hover{border-color:var(--mut)}
+.of .nm{font-weight:600;font-size:16px;line-height:1.25}
+.of .st{font-size:13px;color:var(--mut);margin-top:2px}
+.of .rs{text-align:end;font-size:13px;color:var(--mut);white-space:nowrap}
+.of .rs strong{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
+.of.feita{opacity:.65}
+.of.pronta{border-color:var(--ok);box-shadow:inset 4px 0 0 var(--ok)}
+.of .rs button{margin-top:6px}
+.tira{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.q{height:26px;border-radius:6px;background:var(--off);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums;font-style:normal}
+.q.cf{background:transparent;border:2px solid var(--cp);color:var(--cp)}
+.q.cp{background:var(--cp);color:#fff}
+.q.vf{border:2px solid var(--vd);color:var(--vd);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--vd) 18%,transparent) 0 4px,transparent 4px 8px)}
+.q.ok{background:var(--ok);color:#fff}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin:0 0 12px}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg .q{width:16px;height:16px;border-radius:4px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 10px}
+.sec h3{margin:0}
+.vazio{color:var(--mut);font-size:14px;padding:6px 2px}
+.fila{display:grid;gap:8px;max-width:900px}
+.fl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
+.fl .n{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;width:2.2em}
+.fl .x{font-size:13px;color:var(--mut)}
+.fl.agoraf{border-left:4px solid var(--c)}
+.ov{position:fixed;inset:0;background:color-mix(in srgb,#000 45%,transparent);display:none;align-items:flex-start;justify-content:center;padding:3vh 12px;z-index:50;overflow-y:auto}
+.ov.on{display:flex}
+.box{background:var(--pn);border:1px solid var(--bd);border-radius:16px;padding:20px;width:min(980px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#form.box{width:min(680px,100%)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin-bottom:12px}
+.full{margin-bottom:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+.topo{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.pre{white-space:pre-wrap;background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.refs a{display:block;overflow-wrap:anywhere;padding:3px 0}
+details{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:0 14px;margin-top:14px}
+summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:14px}
+.sl{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
+.sl>b{font-size:15px;font-variant-numeric:tabular-nums}
+.ln{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;align-items:center;gap:6px;margin-top:6px;font-size:13px}
+.ln>span:first-child{color:var(--mut)}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c,var(--mut)) 16%,transparent);color:var(--c,var(--mut));white-space:nowrap;justify-self:start}
+.it{background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.it p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mut{color:var(--mut);font-size:12px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+body.emb header{padding-top:14px}
+body.emb h1{font-size:24px}
+@media(max-width:760px){header{padding:16px 12px 10px}main{padding:0 12px 24px}#aviso{padding:0 12px}.bar input{flex:1}.box{padding:14px}.of{grid-template-columns:minmax(0,1fr) auto}.of .tira{grid-column:1/-1;grid-row:2}.q{height:22px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+[hidden]{display:none!important}
+/* dentro da Central: ocupa a largura toda */
+html.emb header,html.emb main,html.emb #aviso{max-width:none}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="tit">Pauta de Criação</h1>
+    <p id="sub">12 criativos por oferta: a copy é feita e, quando fica pronta, vira vídeo.</p>
+  </div>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Visão" id="seg">
+      <button data-v="geral" class="on">Visão geral</button><button data-v="copy">Fila da copy</button><button data-v="video">Fila da edição</button><button data-v="final">Finalizadas</button>
+    </div>
+    <input type="search" id="busca" placeholder="Buscar oferta" aria-label="Buscar oferta">
+    <button class="ac" id="bNovo" hidden>＋ Nova oferta</button>
+  </div>
+</header>
+<div id="aviso">Carregando…</div>
+<main id="main" aria-live="polite"></main>
+
+<div class="ov" id="ovForm" role="dialog" aria-modal="true" aria-labelledby="fmTit">
+  <form class="box" id="form">
+    <h2 id="fmTit">Nova oferta</h2>
+    <div class="grid2" style="margin-top:12px">
+      <label>Oferta<input id="fOferta" required placeholder="Ex.: Adubo de orquídea"></label>
+      <label>Prazo (opcional)<input id="fPrazo" type="date"></label>
+    </div>
+    <label class="full">Briefing<textarea id="fBriefing" rows="6" placeholder="O que é a oferta, público, ângulo, o que não pode faltar…"></textarea></label>
+    <label class="full">Referências (um link por linha)<textarea id="fRefs" rows="3" placeholder="https://…"></textarea></label>
+    <input type="hidden" id="fOfertaId">
+    <div class="acts"><button type="button" id="fCancel">Cancelar</button><button type="submit" class="pri" id="fSalvar">Salvar</button></div>
+  </form>
+</div>
+<div class="ov" id="ovDet" role="dialog" aria-modal="true" aria-labelledby="dTit"><div class="box" id="det"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+// Pauta de Criação da Central UGW. A Central (iframe pai) entrega o banco e quem está vendo em window.__ccPauta (src/lib/pauta.js).
+(function(){let C=null;try{C=window.parent!==window?window.parent.__ccPauta||null:null}catch(e){}
+  window.claude={use:n=>Promise.resolve(C&&C[n]!=null?C[n]:null)};
+  if(window.parent!==window)document.documentElement.classList.add("emb")})();
+</script>
+<script>
+{
+const N_PADRAO=12;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const https=u=>/^https:\/\//i.test(String(u||'').trim())?String(u).trim():'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const pad=i=>String(i).padStart(2,'0');
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m};
+const fmtDH=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+const agora=()=>new Date().toISOString();
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2400)}
+
+// ---------- modelo: copy (a fazer → fazendo → pronta) e depois vídeo (a fazer → fazendo → pronto) ----------
+const nDe=p=>Math.max(1,Math.min(30,+p.n||N_PADRAO));
+const slot=(p,i)=>p['c'+pad(i)]||{};
+const slots=p=>Array.from({length:nDe(p)},(_,k)=>({i:k+1,s:slot(p,k+1)}));
+const copyOk=s=>s.copySt==='pronta', videoOk=s=>s.arteSt==='pronto';
+function prog(p){const l=slots(p);return{n:l.length,copy:l.filter(x=>copyOk(x.s)).length,video:l.filter(x=>videoOk(x.s)).length,copyFaz:l.filter(x=>x.s.copySt==='escrevendo').length,videoFaz:l.filter(x=>copyOk(x.s)&&x.s.arteSt==='fazendo').length}}
+function estado(p){const g=prog(p);if(p.concluidaEm)return{k:'final',t:'Finalizada em '+fmtDH(p.concluidaEm).slice(0,5)};if(g.video===g.n)return{k:'pronta',t:'12 vídeos prontos · falta concluir'};if(g.copy===g.n||g.video||g.videoFaz)return{k:'video',t:g.copy===g.n?'Copies prontas · no vídeo':'Na copy e no vídeo'};if(g.copy||g.copyFaz)return{k:'copy',t:'Na copy'};return{k:'afazer',t:'Não começou'}}
+function cls(s){if(videoOk(s))return'ok';if(copyOk(s))return s.arteSt==='fazendo'?'vf':'cp';return s.copySt==='escrevendo'?'cf':''}
+function rotulo(s){if(videoOk(s))return'Vídeo pronto';if(copyOk(s))return s.arteSt==='fazendo'?'Vídeo sendo feito':'Copy pronta, vídeo a fazer';return s.copySt==='escrevendo'?'Copy sendo feita':'Copy a fazer'}
+const tira=p=>`<div class="tira">${slots(p).map(({i,s})=>`<div class="q ${cls(s)}" title="Criativo ${pad(i)}: ${esc(rotulo(s))}">${pad(i)}</div>`).join('')}</div>`;
+
+let db=null,user=null,embed=null,me=null,adm=false,pronto=false;
+let pedidos=[],vis='geral',busca='',ofFiltro='',embIn=null,abertoId=null,itens=[],offItens=null,nomes={},editId=null,rascCom='',ultResumo='';
+
+function lista(fin){const q=busca.toLowerCase();return pedidos.filter(p=>(!!p.concluidaEm===!!fin)&&(!ofFiltro||p.ofertaId===ofFiltro)&&(!q||(p.oferta||'').toLowerCase().includes(q))).sort((a,b)=>(a.criadoEm||'')<(b.criadoEm||'')?-1:1)}
+const filaCopy=()=>lista().flatMap(p=>slots(p).filter(x=>!copyOk(x.s)).map(x=>({p,...x})));
+const filaVideo=()=>lista().flatMap(p=>slots(p).filter(x=>copyOk(x.s)&&!videoOk(x.s)).map(x=>({p,...x})));
+const ordFaz=(l,k,v)=>[...l.filter(x=>x.s[k]===v),...l.filter(x=>x.s[k]!==v)];
+
+// ---------- telas ----------
+function cartaoPessoa(tipo){const ehCopy=tipo==='copy',l=ehCopy?filaCopy():filaVideo(),c=ehCopy?'var(--cp)':'var(--vd)';
+  const faz=l.filter(x=>ehCopy?x.s.copySt==='escrevendo':x.s.arteSt==='fazendo'),prox=l.find(x=>!faz.includes(x));
+  const esperando=ehCopy?0:lista().reduce((a,p)=>a+slots(p).filter(x=>!copyOk(x.s)).length,0);
+  return `<section class="pessoa" style="--c:${c}"><div class="tt"><b>${ehCopy?'Copywriter':'Designer'}</b><span class="falta"><strong>${l.length}</strong> ${ehCopy?(l.length===1?'copy falta':'copies faltam'):(l.length===1?'vídeo liberado':'vídeos liberados')}</span></div>
+  <div class="agoraL">${faz.length?faz.map(x=>`<div class="ag"><span>Fazendo <b>${esc(x.p.oferta||'')}</b></span><span class="n">${ehCopy?'Copy':'Vídeo'} ${pad(x.i)}</span></div>`).join(''):`<div class="vazio">${l.length?'Nada marcado como "fazendo" agora.':ehCopy?'Nenhuma copy pendente.':'Nenhum vídeo liberado agora.'}</div>`}</div>
+  ${prox?`<div class="prox">Próxima: <b>${esc(prox.p.oferta||'')}</b> · ${ehCopy?'Copy':'Vídeo'} ${pad(prox.i)}</div>`:''}
+  ${!ehCopy&&esperando?`<div class="prox">${esperando} ${esperando===1?'vídeo ainda espera':'vídeos ainda esperam'} a copy</div>`:''}</section>`}
+function linhaOferta(p){const g=prog(p),e=estado(p),v=p.prazo&&p.prazo<hoje()&&e.k!=='pronta',falta=g.n-g.video;
+  return `<div class="of ${e.k==='final'?'feita':e.k==='pronta'?'pronta':''}" role="button" tabindex="0" data-id="${esc(p.id)}"><div><div class="nm">${esc(p.oferta||'(sem nome)')}</div><div class="st">${esc(e.t)}${p.prazo?` · <span style="${v?'color:var(--bad);font-weight:600':''}">${v?'atrasada, ':''}prazo ${fmtD(p.prazo)}</span>`:''}</div></div>
+  ${tira(p)}<div class="rs">${e.k==='final'?'<strong>✓</strong>finalizada':e.k==='pronta'?`<button class="sm ok" data-c="concluir" data-pid="${esc(p.id)}">✓ Concluído</button>`:`<strong>${falta}</strong>${falta===1?'falta':'faltam'}<div>copy ${g.copy}/${g.n} · vídeo ${g.video}/${g.n}</div>`}</div></div>`}
+const legenda=`<div class="leg"><span><i class="q"></i>copy a fazer</span><span><i class="q cf"></i>copy sendo feita</span><span><i class="q cp"></i>copy pronta, vídeo a fazer</span><span><i class="q vf"></i>vídeo sendo feito</span><span><i class="q ok"></i>vídeo pronto</span></div>`;
+function vGeral(){const l=lista(),at=[...l.filter(p=>estado(p).k==='pronta'),...l.filter(p=>estado(p).k!=='pronta')];
+  return `<div class="agora">${cartaoPessoa('copy')}${cartaoPessoa('video')}</div>
+  <div class="sec"><h3>Ofertas em produção (${at.length})</h3></div>${legenda}
+  <div class="ofs">${at.map(linhaOferta).join('')||'<div class="vazio">Nenhuma oferta em produção.</div>'}</div>`}
+function vFinal(){const l=lista(true).sort((a,b)=>(a.concluidaEm||'')<(b.concluidaEm||'')?1:-1);return l.length?`<div class="ofs">${l.map(linhaOferta).join('')}</div>`:'<div class="vazio">Nenhuma oferta finalizada ainda.</div>'}
+function botoes(p,i,s,tipo){const pid=esc(p.id);
+  if(tipo==='copy'){if(copyOk(s))return `<button class="lk" data-r="copyDesfaz" data-pid="${pid}" data-i="${i}">desfazer</button>`;
+    return s.copySt==='escrevendo'?`<button class="sm cp" data-r="copyPronta" data-pid="${pid}" data-i="${i}">✓ Pronta</button>`:`<button class="sm" data-r="copyFaz" data-pid="${pid}" data-i="${i}">Começar</button>`}
+  if(!copyOk(s))return '';if(videoOk(s))return `<button class="lk" data-r="videoDesfaz" data-pid="${pid}" data-i="${i}">desfazer</button>`;
+  return s.arteSt==='fazendo'?`<button class="sm vd" data-r="videoPronto" data-pid="${pid}" data-i="${i}">✓ Pronto</button>`:`<button class="sm" data-r="videoFaz" data-pid="${pid}" data-i="${i}">Começar</button>`}
+function vFila(tipo){const ehCopy=tipo==='copy';let l=ehCopy?filaCopy():filaVideo();l=ordFaz(l,ehCopy?'copySt':'arteSt',ehCopy?'escrevendo':'fazendo');
+  if(!l.length)return `<div class="vazio">${ehCopy?'Nenhuma copy pendente.':'Nenhum vídeo liberado: espera alguma copy ficar pronta.'}</div>`;
+  const c=ehCopy?'var(--cp)':'var(--vd)';
+  return `<div class="fila">${l.map(({p,i,s})=>{const faz=ehCopy?s.copySt==='escrevendo':s.arteSt==='fazendo';return `<div class="fl ${faz?'agoraf':''}" style="--c:${c}"><span class="n">${pad(i)}</span><span><b>${esc(p.oferta||'')}</b><div class="x">${faz?'Fazendo agora'+quem(ehCopy?s.copyPor:s.artePor,ehCopy?s.copyEm:s.arteEm):'Na fila'}</div></span>${botoes(p,i,s,tipo)}</div>`}).join('')}</div>`}
+function render(){const nc=filaCopy().length,nv=filaVideo().length;
+  [...$('#seg').children].forEach(b=>{b.classList.toggle('on',b.dataset.v===vis);const v=b.dataset.v,n=v==='copy'?nc:v==='video'?nv:0,nf=v==='final'?lista(true).length:0;b.innerHTML=esc(v==='geral'?'Visão geral':v==='copy'?'Fila da copy':v==='video'?'Fila da edição':'Finalizadas')+(n?` <b>${n}</b>`:nf?` <span class="mut">${nf}</span>`:'')});
+  $('#main').innerHTML=vis==='copy'?vFila('copy'):vis==='video'?vFila('video'):vis==='final'?vFinal():vGeral();
+  if(pronto){const a=$('#aviso');a.textContent=pedidos.filter(p=>!ofFiltro||p.ofertaId===ofFiltro).length?'':(ofFiltro?'Nenhum pedido desta oferta ainda.':adm?'Nenhuma oferta ainda. Clique em ＋ Nova oferta.':'Nenhuma oferta por enquanto.')}
+  if(abertoId)renderDet()}
+
+// ---------- mudanças de status ----------
+const PATCH={copyFaz:{copySt:'escrevendo'},copyPronta:{copySt:'pronta'},copyDesfaz:{copySt:'escrevendo'},videoFaz:{arteSt:'fazendo'},videoPronto:{arteSt:'pronto'},videoDesfaz:{arteSt:'fazendo'}};
+const MSG={copyFaz:'Copy {n}: fazendo',copyPronta:'Copy {n} pronta: liberou o vídeo',copyDesfaz:'Copy {n} voltou para fazendo',videoFaz:'Vídeo {n}: fazendo',videoPronto:'Vídeo {n} pronto',videoDesfaz:'Vídeo {n} voltou para fazendo'};
+let conf={el:null,t:0};
+function confirmar(el,msg){if(conf.el===el&&Date.now()-conf.t<4000)return true;conf={el,t:Date.now()};toast(msg);return false}
+async function mudar(pid,i,r,btn){const p=pedidos.find(x=>x.id===pid);if(!p||!db||!PATCH[r])return;const s=slot(p,i),eCopy=r.startsWith('copy');
+  if(r==='copyDesfaz'&&s.arteSt&&!confirmar(btn,'O vídeo desse criativo já começou. Clique de novo para desfazer a copy.'))return;
+  const extra=eCopy?{copyPor:me||'',copyEm:agora()}:{artePor:me||'',arteEm:agora()};
+  if(btn)btn.disabled=true;
+  try{await db.doc('pedidos/'+pid).update({['c'+pad(i)]:{...s,...PATCH[r],...extra}});toast(MSG[r].replace('{n}',pad(i)))}catch(err){toast('Não salvou: '+(err?.message||'erro'));if(btn)btn.disabled=false}}
+
+async function concluir(pid,k,btn){const p=pedidos.find(x=>x.id===pid);if(!p||!db)return;if(btn)btn.disabled=true;
+  try{if(k==='concluir'){await db.doc('pedidos/'+pid).update({concluidaEm:agora(),concluidaPor:me||''});toast('Oferta finalizada: foi para Finalizadas')}
+    else{await db.doc('pedidos/'+pid).update({concluidaEm:{__delete__:true},concluidaPor:{__delete__:true}});toast('Oferta voltou para a produção')}}
+  catch(err){toast('Não salvou: '+(err?.message||'erro'));if(btn)btn.disabled=false}}
+
+// ---------- formulário (dono) ----------
+function abrirForm(p,pre){editId=p?.id||null;const d=p||pre||{};$('#fmTit').textContent=p?'Editar oferta':'Nova oferta';
+  $('#fOferta').value=d.oferta||'';$('#fPrazo').value=d.prazo||'';$('#fBriefing').value=d.briefing||'';$('#fRefs').value=(d.refs||[]).join('\n');$('#fOfertaId').value=d.ofertaId||'';
+  $('#ovForm').classList.add('on');setTimeout(()=>$('#fOferta').focus(),30)}
+function fecharForm(){$('#ovForm').classList.remove('on');$('#form').reset();editId=null;colado=null}
+async function salvarForm(e){e.preventDefault();if(!db)return toast('Sem conexão com o banco');const b=$('#fSalvar');b.disabled=true;
+  const data={oferta:$('#fOferta').value.trim(),prazo:$('#fPrazo').value||'',briefing:$('#fBriefing').value.trim(),refs:$('#fRefs').value.split('\n').map(s=>s.trim()).filter(Boolean),ofertaId:$('#fOfertaId').value||''};
+  try{if(editId){await db.doc('pedidos/'+editId).update({...data,atualizadoEm:agora()});toast('Atualizado')}
+    else{const id=uid(),ex=colado||{};await db.doc('pedidos/'+id).set({...data,id,n:N_PADRAO,criativos:ex.criativos||[],...(ex.chave?{chave:ex.chave}:{}),criadoEm:agora(),criadoPor:me||'',nComent:0});toast('Oferta criada')}
+    fecharForm()}catch(err){toast('Não salvou: '+(err?.message||'erro'))}finally{b.disabled=false}}
+
+// ---------- detalhe da oferta ----------
+function abrirDet(id){abertoId=id;itens=[];offItens?.();offItens=null;rascCom='';
+  try{offItens=db.collection('pedidos/'+id+'/itens').onSnapshot(s=>{itens=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.em<b.em?-1:1);resolverNomes();renderDet()},()=>{})}catch(e){}
+  $('#ovDet').classList.add('on');renderDet();$('#ovDet').scrollTop=0}
+function fecharDet(){abertoId=null;offItens?.();offItens=null;$('#ovDet').classList.remove('on')}
+async function resolverNomes(){if(!user?.profiles)return;const ids=new Set(itens.map(i=>i.por));pedidos.forEach(p=>slots(p).forEach(({s})=>{s.copyPor&&ids.add(s.copyPor);s.artePor&&ids.add(s.artePor)}));
+  const fal=[...ids].filter(x=>x&&!(x in nomes));if(!fal.length)return;try{const ps=await user.profiles(fal);fal.forEach(i=>nomes[i]=ps?.[i]?.name||'');render()}catch(e){}}
+const nome=id=>nomes[id]||(id&&id===me?'Você':'Alguém');
+const quem=(id,em)=>id||em?` · ${esc(nome(id))}${em?' · '+fmtDH(em):''}`:'';
+function chipC(s){return copyOk(s)?'<span class="chip" style="--c:var(--cp)">pronta</span>':s.copySt==='escrevendo'?'<span class="chip" style="--c:var(--cp)">fazendo</span>':'<span class="chip">a fazer</span>'}
+function chipV(s){return !copyOk(s)?'<span class="chip">espera a copy</span>':videoOk(s)?'<span class="chip" style="--c:var(--ok)">pronto</span>':s.arteSt==='fazendo'?'<span class="chip" style="--c:var(--vd)">fazendo</span>':'<span class="chip" style="--c:var(--vd)">a fazer</span>'}
+function renderDet(){const p=pedidos.find(x=>x.id===abertoId),el=$('#det');
+  if(!p){el.innerHTML='<p>Esta oferta foi apagada.</p><div class="acts"><button data-a="fechar">Fechar</button></div>';return}
+  const c=$('#dCom');if(c)rascCom=c.value;const foco=document.activeElement?.id==='dCom';
+  const g=prog(p),e=estado(p),refsC=p.criativos||[],coms=itens.filter(x=>x.tipo!=='entrega');
+  el.innerHTML=`<div class="topo"><div><h2 id="dTit">${esc(p.oferta||'(sem nome)')}</h2><div class="mut" style="font-size:14px">${esc(e.t)} · copy ${g.copy}/${g.n} · vídeo ${g.video}/${g.n}${p.prazo?' · prazo '+fmtD(p.prazo):''}</div></div><button data-a="fechar" aria-label="Fechar">✕</button></div>
+  <div style="margin-top:12px">${tira(p)}</div>
+  <div class="slots">${slots(p).map(({i,s})=>`<div class="sl"><b>Criativo ${pad(i)}</b>
+    <div class="ln"><span>Copy</span>${chipC(s)}${botoes(p,i,s,'copy')}</div>
+    <div class="ln"><span>Vídeo</span>${chipV(s)}${botoes(p,i,s,'video')}</div></div>`).join('')}</div>
+  <details><summary>Briefing e referências do concorrente</summary>
+    ${p.briefing?`<div class="pre">${esc(p.briefing)}</div>`:''}
+    ${refsC.map((r,k)=>`<div class="it"><div class="mut">Referência ${k+1}${r.formato?' · '+esc(r.formato):''}</div>${r.gancho?`<p><b>Gancho:</b> ${esc(r.gancho)}</p>`:''}${r.copy?`<p style="margin-top:4px">${esc(r.copy)}</p>`:''}${https(r.link)?`<p style="margin-top:4px"><a href="${esc(https(r.link))}" target="_blank" rel="noopener">▶ Ver o anúncio</a></p>`:''}</div>`).join('')}
+    ${(p.refs||[]).length?`<div class="refs" style="margin-bottom:12px">${p.refs.map(r=>https(r)?`<a href="${esc(https(r))}" target="_blank" rel="noopener">${esc(r)}</a>`:`<span>${esc(r)}</span>`).join('')}</div>`:''}
+  </details>
+  <h3 style="margin-top:20px">Conversa (${coms.length})</h3>
+  ${coms.map(x=>`<div class="it"><div class="mut">${esc(nome(x.por))} · ${fmtDH(x.em)}</div><p>${esc(x.texto)}</p></div>`).join('')||'<div class="vazio">Sem mensagens.</div>'}
+  <textarea id="dCom" rows="2" placeholder="Dúvida ou recado sobre esta oferta" style="min-height:60px">${esc(rascCom)}</textarea>
+  <div class="acts">${e.k==='pronta'?`<button class="ok" data-c="concluir" data-pid="${esc(p.id)}">✓ Concluído</button>`:''}${e.k==='final'&&adm?`<button data-c="reabrir" data-pid="${esc(p.id)}">Voltar para a produção</button>`:''}${adm?`<button class="bad" data-a="apagar">Apagar oferta</button><button data-a="editar">Editar</button>`:''}<button class="pri" data-a="comentar">Enviar mensagem</button></div>`;
+  if(foco)$('#dCom').focus()}
+async function comentar(b){const t=($('#dCom')?.value||'').trim();if(!t||!db)return;const p=pedidos.find(x=>x.id===abertoId);if(!p)return;b.disabled=true;
+  try{const id=uid();await db.doc('pedidos/'+p.id+'/itens/'+id).set({id,tipo:'coment',texto:t,por:me||'',em:agora()});await db.doc('pedidos/'+p.id).update({nComent:(+p.nComent||0)+1});rascCom='';$('#dCom').value=''}
+  catch(err){toast('Não enviou: '+(err?.message||'erro'))}finally{b.disabled=false}}
+async function apagar(b){if(!confirmar(b,'Clique de novo em Apagar para confirmar'))return;const id=abertoId;
+  try{for(const x of itens)await db.doc('pedidos/'+id+'/itens/'+x.id).delete();await db.doc('pedidos/'+id).delete();fecharDet();toast('Oferta apagada')}catch(err){toast('Não apagou: '+(err?.message||'erro'))}}
+
+// ---------- eventos ----------
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vis=b.dataset.v;render()});
+$('#busca').addEventListener('input',e=>{busca=e.target.value;render()});
+$('#bNovo').addEventListener('click',()=>abrirForm(null,embIn?pre(embIn):null));
+$('#fCancel').addEventListener('click',fecharForm);
+$('#form').addEventListener('submit',salvarForm);
+for(const z of['#main','#det'])$(z).addEventListener('click',e=>{const cc=e.target.closest('[data-c]');if(cc){concluir(cc.dataset.pid,cc.dataset.c,cc);return}const r=e.target.closest('[data-r]');if(r){mudar(r.dataset.pid,+r.dataset.i,r.dataset.r,r);return}
+  const a=e.target.closest('[data-a]');if(a){const k=a.dataset.a;if(k==='fechar')fecharDet();else if(k==='comentar')comentar(a);else if(k==='apagar')apagar(a);else if(k==='editar'){const p=pedidos.find(x=>x.id===abertoId);fecharDet();abrirForm(p)}return}
+  const o=e.target.closest('.of[data-id]');if(o)abrirDet(o.dataset.id)});
+for(const o of['#ovForm','#ovDet'])$(o).addEventListener('click',e=>{if(e.target===e.currentTarget)o==='#ovForm'?fecharForm():fecharDet()});
+$('#main').addEventListener('keydown',e=>{const o=e.target.closest?.('.of[data-id]');if(o&&e.target===o&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirDet(o.dataset.id)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ovForm').classList.contains('on'))fecharForm();else if(abertoId)fecharDet()}});
+let colado=null;
+
+// ---------- embutida no Swipe ----------
+function pre(i){return{oferta:String(i.oferta||''),ofertaId:String(i.ofertaId||''),briefing:String(i.briefing||''),refs:Array.isArray(i.refs)?i.refs.map(String).slice(0,30):[],criativos:Array.isArray(i.criativos)?i.criativos.slice(0,30).map(c=>({gancho:String(c?.gancho||''),copy:String(c?.copy||''),link:String(c?.link||''),formato:String(c?.formato||'')})):[]}}
+let envioPend=null,enviando=false;
+async function enviarDireto(){const i=envioPend;if(!i||!pronto||!db||!adm||enviando)return;envioPend=null;const chave=String(i.chave||'');
+  const ja=chave&&pedidos.find(p=>p.chave===chave);if(ja){abrirDet(ja.id);return}
+  enviando=true;try{const id=uid(),d=pre(i);await db.doc('pedidos/'+id).set({...d,prazo:'',id,chave,n:N_PADRAO,criadoEm:agora(),criadoPor:me||'',nComent:0});
+    toast('Oferta enviada para a criação: 12 criativos');embed?.emit?.({tipo:'pedido',ofertaId:d.ofertaId})}
+  catch(err){toast('Não enviou: '+(err?.message||'erro'))}finally{enviando=false}}
+function aplicarInput(i){if(!i||typeof i!=='object')return;embIn=i;document.body.classList.add('emb');ofFiltro=String(i.ofertaId||'');
+  $('#tit').textContent='Criação · '+(i.oferta?String(i.oferta):'oferta');$('#sub').textContent='Os 12 criativos desta oferta: copy e vídeo.';
+  render();if(i.enviar&&adm){envioPend=i;enviarDireto()}}
+function emitirResumo(){if(!embed?.emit||!ofFiltro)return;const l=pedidos.filter(p=>p.ofertaId===ofFiltro);
+  const g=l.reduce((a,p)=>{const x=prog(p);return{n:a.n+x.n,copy:a.copy+x.copy,arte:a.arte+x.video}},{n:0,copy:0,arte:0});
+  const st=!l.length?'':l.every(p=>estado(p).k==='final')?'finalizada':l.every(p=>['pronta','final'].includes(estado(p).k))?'pronta':l.some(p=>estado(p).k==='video')?'video':l.some(p=>estado(p).k==='copy')?'copy':'afazer';
+  const r=JSON.stringify({tipo:'resumo',ofertaId:ofFiltro,pedidos:l.length,status:st,prog:g});if(r===ultResumo)return;ultResumo=r;try{embed.emit(JSON.parse(r))}catch(e){}}
+
+// ---------- início ----------
+render();
+(async()=>{
+  const t=setTimeout(()=>{if(!pronto)$('#aviso').textContent='O banco está demorando para responder. Confira se você está conectado.'},10000);
+  embed=await claude.use('embed').catch(()=>null);
+  user=await claude.use('user').catch(()=>null);
+  if(user){try{me=await user.id()}catch(e){}try{adm=!!(await user.canEdit())}catch(e){}}
+  $('#bNovo').hidden=!adm;
+  db=await claude.use('db').catch(()=>null);
+  if(!db){clearTimeout(t);$('#aviso').textContent='Abra a Pauta pela Central UGW.';return}
+  db.collection('pedidos').onSnapshot(s=>{clearTimeout(t);pronto=true;pedidos=s.docs.map(d=>({id:d.id,...d.data()}));resolverNomes();render();emitirResumo();if(envioPend)enviarDireto()},err=>{clearTimeout(t);$('#aviso').textContent='Sem acesso: '+(err?.message||'erro')});
+  if(embed){try{const i=await embed.input?.();if(i)aplicarInput(i)}catch(e){}embed.onInput?.(aplicarInput);try{embed.fit?.(true)}catch(e){}}
+})();
+}
+</script>
+
+</body>
+</html>

@@ -522,7 +522,7 @@ function card(o){ const p=paisInfo(o.pais), rp=revPend(o), rt=(o.revisao||[]).le
   <div class="chips">${sinaisChips(o)}${tagHTML(reguaOferta(o))}</div>
   ${rp?`<div class="revb">📝 ${rp} ${rp>1?'itens':'item'} da revisão a fazer</div>`:rt?'<div class="revb ok">✅ Revisão toda feita</div>':''}
   ${podeCriacao(o)&&!o.criacao?.n?`<button class="sm pri" data-act="criacaoCard" data-id="${esc(o.id)}" style="width:100%;justify-content:center">🎬 Mandar para a criação</button>`:''}
-  ${o.criacao?.n?`<div class="criab">🎬 Na Pauta de Criação${o.criacao.n>1?` (${o.criacao.n} pedidos)`:''} · ${fmtData(dateStr(new Date(o.criacao.em)))}</div>`:''}
+  ${o.criacao?.n||criaResumo[o.id]?`<div class="criab" data-act="irPauta" title="Abrir a Pauta de Criação" style="cursor:pointer">${seloCriacao(o)}</div>`:''}
   ${o.status==='descartada'&&o.motivoDescarte?`<div class="mut" style="font-size:12px">✖ ${esc(o.motivoDescarte)}</div>`:''}</div></div>`; }
 function linhaOferta(o){ const p=paisInfo(o.pais); return `<a class="linha" href="#/oferta/${esc(o.id)}">${p.flag} <b>${esc(o.nome||'(sem nome)')}</b><span class="mut">${esc(o.nicho||'')}</span><span class="grow"></span>${sinaisChips(o)}${tagHTML(reguaOferta(o))}${notaHTML(o)}</a>`; }
 function spark(o){ const h=histOrd(o); if(h.length<2) return ''; const vs=h.map(x=>+x.ativos), mx=Math.max(...vs,1), W=140, H=34;
@@ -585,13 +585,13 @@ function vLista(){ const f=ui.filtros, fs=(k,opts,ph)=>`<select data-filtro="${k
   <div class="box scroll" style="padding:0"><table class="tbl"><thead><tr>${COLS.map(c=>`<th class="sort" data-act="sort" data-col="${c[0]}">${c[1]}${ui.sort.col===c[0]?(ui.sort.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody id="ltbody">${listaRows()}</tbody></table></div>`; }
 
 function vOferta(o,tab){
-  const TABS=[['origem','Origem e sinais'],['criativos',`Criativos (${o.criativos.length})`]]; const rp=revPend(o); TABS.splice(1,0,['revisao',`📝 Revisão${o.revisao.length?` (${o.revisao.length-rp}/${o.revisao.length})`:''}`]);
+  const TABS=[['origem','Origem e sinais'],['criativos',`Criativos (${o.criativos.length})`]]; const rp=revPend(o); TABS.splice(0,0,['revisao',`📝 Revisão${o.revisao.length?` (${o.revisao.length-rp}/${o.revisao.length})`:''}`]);
   const body = tab==='x1'?tX1(o):tab==='produto'?tProduto(o):tab==='criativos'?tCriativos(o):tab==='testes'?tTestes(o):tab==='notas'?tNotas(o):tab==='revisao'?tRevisao(o):tOrigem(o,calcNota(o));
   return `<div class="ohead"><a class="btn ghost" href="#/kanban">← Voltar</a>${inp('nome',o.nome,'text','class="otitle" placeholder="Nome da oferta"')}
   ${opTag(o)}<select id="statusSel" aria-label="Status">${STATUS.map(s=>`<option value="${s.id}" ${s.id===o.status?'selected':''}>${s.nome}</option>`).join('')}</select>
   ${tagHTML(reguaOferta(o))}${notaHTML(o,true)}${podeCriacao(o)?`<button data-act="criacao" class="${o.criacao?.n?'':'pri'}" title="Mandar pedido de ads e copies para a editora e a copywriter">🎬 ${o.criacao?.n?`Criação (${o.criacao.n})`:'Mandar para a criação'}</button>`:''}<button data-act="duplicar">⧉ Duplicar</button><button class="danger" data-act="excluir">🗑 Excluir</button></div>
   ${o.status==='descartada'?`<div class="aviso">✖ Descartada: <b>${esc(o.motivoDescarte||'sem motivo')}</b></div>`:''}
-  <div class="tabs">${TABS.map(([k,l])=>`<a href="#/oferta/${esc(o.id)}/${k}" class="${k===(tab||'origem')?'on':''}">${l}</a>`).join('')}</div>${body}`; }
+  <div class="tabs">${TABS.map(([k,l])=>`<a href="#/oferta/${esc(o.id)}/${k}" class="${k===(tab||'revisao')?'on':''}">${l}</a>`).join('')}</div>${body}`; }
 
 function tOrigem(o,n){ const d=diasRodando(o), t=tendencia(o), h=[...o.historicoSinais].map((x,i)=>({...x,i})).sort((a,b)=>a.data<b.data?1:-1), dup=repetidas({link:o.link,pagina:o.pagina,whats:o.concorrente.whats},o.id);
   return `${dup.length?`<div class="aviso">⚠️ Possível oferta repetida: ${dup.map(r=>`<a href="#/oferta/${esc(r.o.id)}"><b>${esc(r.o.nome)}</b></a> (${r.m.join(', ')})`).join(' · ')}</div>`:''}
@@ -718,7 +718,7 @@ const curOffer = ()=> route.view==='oferta' ? offers.find(o=>o.id===route.id) : 
 function render(){ route=parseRoute(); renderPend=false; document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===route.view));
   let h; switch(route.view){
     case 'kanban': h=vKanban(); break; case 'lista': h=vLista(); break; case 'ganchos': h=vGanchos(); break; case 'config': h=vConfig(); break;
-    case 'oferta': { const o=curOffer(); h=o?vOferta(o,route.tab||'origem'):vazio(modo==='carregando'?'Carregando…':'Oferta não encontrada.'); break; }
+    case 'oferta': { const o=curOffer(); h=o?vOferta(o,route.tab||'revisao'):vazio(modo==='carregando'?'Carregando…':'Oferta não encontrada.'); break; }
     default: h=vPainel(); }
   $('#app').innerHTML=h; hydrate(); }
 // dados que chegam do banco não interrompem quem está digitando
@@ -858,21 +858,34 @@ function textoPedido(o){ const ok=u=>/^https:\/\//i.test(u||''); const refs=[...
     refs.length&&('\nReferências:\n'+refs.map(u=>'• '+u).join('\n')),
     cri.length&&('\nCriativos do concorrente:\n'+cri.map((c,i)=>`${i+1}. ${c.formato?'['+c.formato+'] ':''}${c.gancho?'Gancho: '+c.gancho:''}${c.copy?(c.gancho?' — ':'')+'Copy: '+c.copy:''}${ok(c.link)?' ('+c.link+')':''}`).join('\n'))
   ].filter(Boolean).join('\n'); }
-// dados do pedido num código no fim do texto copiado: a Pauta lê esse código ao colar (Ctrl+V) e abre o formulário preenchido
-function codigoPedido(o){ const ok=u=>/^https:\/\//i.test(u||'');
+// dados do pedido: dentro da Central vão direto para a Pauta de Criação (window.__ccCriacao, src/lib/pauta.js)
+function dadosPedido(o){ const ok=u=>/^https:\/\//i.test(u||'');
   const d={v:1, oferta:o.nome||'Oferta', ofertaId:String(o.id||''), chave:'central:'+o.id+':'+((o.criacao?.n||0)+1),
     briefing:textoPedido(o).split('\n').slice(1).join('\n').replace(/\n?Referências:\n(• .*\n?)*/,'\n').replace(/\n{3,}/g,'\n\n').trim(),
     refs:[...new Set([o.linkBiblioteca,o.link,o.paginaLink,...o.criativos.filter(c=>c.origem==='concorrente').map(c=>c.link)].filter(ok))].slice(0,30),
     criativos:o.criativos.filter(c=>c.origem==='concorrente'&&(c.gancho||c.copy||c.link)).slice(0,30).map(c=>({gancho:c.gancho||'',copy:c.copy||'',link:ok(c.link)?c.link:'',formato:c.formato||''}))};
-  const b=new TextEncoder().encode(JSON.stringify(d)); let bin=''; b.forEach(x=>bin+=String.fromCharCode(x));
-  return 'UGWPEDIDO1:'+btoa(bin); }
-async function levarPauta(o){ const txt=textoPedido(o)+'\n\n(código para a Pauta, não apague) '+codigoPedido(o); let copiou=true; try{ await navigator.clipboard.writeText(txt); }catch{ copiou=false; }
+  return d; }
+const CRIACAO=(()=>{ try{ return window.parent!==window ? window.parent.__ccCriacao||null : null; }catch{ return null; } })();
+let criaResumo={};
+function abrirPautaCentral(){ try{ window.parent.location.hash='#/pauta'; }catch{} }
+async function levarPauta(o){
+  if(CRIACAO){ try{ const r=await CRIACAO.enviar(dadosPedido(o));
+      if(!r.ja){ o.criacao={n:(o.criacao?.n||0)+1, em:new Date().toISOString()}; await saveOffer(o); renderSeguro(); }
+      toast(r.ja?'Esse pedido já estava na Pauta de Criação':'Enviado para a Pauta de Criação ✔ 12 criativos'); }
+    catch(e){ toast('Não enviou para a Pauta: '+(e?.message||'erro')); }
+    return; }
+  const txt=textoPedido(o); let copiou=true; try{ await navigator.clipboard.writeText(txt); }catch{ copiou=false; }
   const ab=window.open(PAUTA,'_blank','noopener');
   o.criacao={n:(o.criacao?.n||0)+1, em:new Date().toISOString()}; await saveOffer(o); renderSeguro();
   if(!copiou){ await dlgCopiarPedido(txt); return; }
-  toast(ab?'Pedido copiado ✔ Na Pauta que abriu, aperte Ctrl+V':'Pedido copiado ✔ Abra a Pauta e aperte Ctrl+V'); }
+  toast(ab?'Pedido copiado ✔ Cole na Pauta que abriu':'Pedido copiado ✔ Abra a Pauta e cole'); }
 function dlgCopiarPedido(txt){ return new Promise(res=>{ showModal(`<h2>🎬 Pedido para a Pauta de Criação</h2><p class="mut">Não deu para copiar sozinho. Copie o texto abaixo e cole na <a href="${PAUTA}" target="_blank" rel="noopener" style="color:var(--ac2)">Pauta de Criação</a>.</p><textarea readonly style="min-height:240px" onfocus="this.select()">${esc(txt)}</textarea><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="pri" data-act="dlgSim">Fechar</button></div>`); ui.dlgRes=res; }); }
+function seloCriacao(o){ const r=criaResumo[o.id];
+  if(!r) return '🎬 Na Pauta de Criação'+(o.criacao?.n>1?' ('+o.criacao.n+' pedidos)':'')+(o.criacao?.em?' · '+fmtData(dateStr(new Date(o.criacao.em))):'');
+  if(r.finalizadas===r.pedidos) return '✅ Criativos prontos'+(r.pedidos>1?' ('+r.pedidos+' pedidos)':'');
+  return '🎬 Pauta: copy '+r.copy+'/'+r.n+' · vídeo '+r.video+'/'+r.n; }
 const ACOES = {
+  irPauta(el,e){ e?.stopPropagation?.(); abrirPautaCentral(); },
   async criacao(){ const o=curOffer(); if(!o) return; if(o.criacao?.n && !(await dlgConfirm('Essa oferta já foi mandada para a Pauta. Mandar outro pedido?','Mandar outro'))) return; levarPauta(o); },
   criacaoCard(el){ const o=offers.find(x=>x.id===el.dataset.id); if(o) levarPauta(o); },
   nova(){ abrirNova(); }, busca(){ abrirBusca(); }, fechar(){ closeModal(); },
@@ -978,7 +991,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Enter' && l[ui.busca.sel]){ const id=l[ui.busca.sel].id; closeModal(); go('#/oferta/'+id); } } });
 document.addEventListener('paste',async e=>{ const fs=[...(e.clipboardData?.files||[])].filter(f=>/^(image|video)\//.test(f.type)); if(!fs.length) return;
   if(ui.quick){ e.preventDefault(); quickFiles(fs); return; }
-  const o=curOffer(); if(!o) return; const tab=route.tab||'origem';
+  const o=curOffer(); if(!o) return; const tab=route.tab||'revisao';
   if(tab==='x1'){ e.preventDefault(); await addMedia(o,fs,'print'); }
   else if(tab==='criativos'){ e.preventDefault(); await addMedia(o,fs,'criativo','concorrente'); }
   else if(tab==='revisao'){ e.preventDefault(); revAddPend(fs); } });
@@ -1024,6 +1037,7 @@ const CENTRAL=(()=>{ try{ return window.parent!==window ? window.parent.__ccSwip
 if(window.parent!==window) document.documentElement.classList.add('emb');
 if(CENTRAL) window.claude={ use:n=>Promise.resolve(CENTRAL[n]??null) };
 (async function init(){ applyTheme(); addEventListener('hashchange',render); render();
+  if(CRIACAO){ try{ CRIACAO.ouvir(r=>{ criaResumo=r||{}; renderSeguro(); }); }catch(e){} }
   if(typeof window.claude?.use==='function'){
     banner('Carregando ofertas…');
     claude.use('assets').then(a=>{ cassets=a; }); claude.use('downloads').then(d=>{ cdown=d; }); instalar();

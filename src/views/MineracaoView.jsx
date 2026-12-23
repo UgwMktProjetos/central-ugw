@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, Empty, Input, Select } from '../components/ui'
 import { contarSwipe, useMinerador, useSwipeNaCentral } from '../lib/mineracao'
-import { IS_DEMO } from '../lib/store'
+import { IS_DEMO, useStore } from '../lib/store'
+import { ligarCriacaoNoSwipe } from '../lib/pauta'
 import { cx } from '../lib/utils'
 
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—')
@@ -278,6 +279,9 @@ const SWIPE_SRC = `./swipe/index.html?v=${typeof __BUILD__ === 'undefined' ? Dat
 
 export function SwipeView({ nav }) {
   const pronto = useSwipeNaCentral()
+  const { user } = useStore()
+  // o botão "Mandar para a criação" do Swipe cria o pedido direto na Pauta de Criação da Central
+  useEffect(() => ligarCriacaoNoSwipe({ id: user?.id }), [user?.id])
   return (
     <div>
       {pronto && (
