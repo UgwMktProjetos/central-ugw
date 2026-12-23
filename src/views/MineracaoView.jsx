@@ -279,11 +279,11 @@ const SWIPE_SRC = `./swipe/index.html?v=${typeof __BUILD__ === 'undefined' ? Dat
 export function SwipeView({ nav }) {
   const pronto = useSwipeNaCentral()
   return (
-    <div className="space-y-3">
+    <div>
       {pronto && (
         <iframe title="Swipe UGW" src={SWIPE_SRC} allow="clipboard-write"
-          className="block w-full rounded-2xl bg-[#0b0f17] ring-1 ring-white/10"
-          style={{ height: 'calc(100vh - 170px)', minHeight: 560 }} />
+          className="block w-full rounded-2xl bg-[#07080c] ring-1 ring-white/10 [--swipe-h:calc(100dvh-56px-96px-env(safe-area-inset-bottom))] lg:[--swipe-h:calc(100dvh-56px-24px)]"
+          style={{ height: 'var(--swipe-h)', minHeight: 480 }} />
       )}
       {IS_DEMO && <p className="mt-2 px-1 text-xs text-slate-500">Modo demonstração: o Swipe guarda só neste navegador.</p>}
     </div>

@@ -389,7 +389,7 @@ function Shell() {
         </div>
       </header>
 
-      <main className={cx('px-4 py-4 pb-28 lg:pb-8', route.view === 'ajustes' ? 'max-w-[1400px]' : 'max-w-[1900px]')}>
+      <main className={cx(route.view === 'swipe' ? 'px-2 pt-2 pb-24 sm:px-3 lg:pb-3' : 'px-4 py-4 pb-28 lg:pb-8', route.view === 'ajustes' ? 'max-w-[1400px]' : route.view === 'swipe' ? '' : 'max-w-[1900px]')}>
         {/* aviso geral: número conectado na Leona e no ChipFlow ao mesmo tempo */}
         {derived.dual.length > 0 && area === 'cont' && (
           <div className="mb-4 rounded-xl bg-red-500/15 ring-1 ring-red-500/50 px-4 py-3 text-sm text-red-100">
