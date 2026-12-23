@@ -143,7 +143,7 @@ function Splash() {
 
 function Logo({ className }) {
   return (
-    <div className={cx('flex flex-col items-start gap-1.5', className)}>
+    <div className={cx('flex flex-col gap-1.5', className?.includes('justify-center') ? 'items-center text-center' : 'items-start', className)}>
       <img src="logo-ugw.png" alt="UGW Marketing" className="h-12 w-auto mix-blend-screen" />
       <div className="text-[10px] font-semibold uppercase tracking-[0.3em] text-neutral-400">Central UGW</div>
     </div>
