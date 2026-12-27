@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bar do condomínio</title>
+<meta name="claude:search" content="App de pedidos do bar de um condomínio, em português. O morador escolhe praia ou piscina, monta o pedido no cardápio e acompanha o andamento; a equipe do bar recebe os pedidos em um quadro, edita o cardápio e vê o fechamento do dia. Visual azul-mar com guarda-sol amarelo e vermelho. Parecido com um app de delivery ou comanda digital.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a6a9c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="faixa" hidden>
+  <span>Demonstração: dados de exemplo, só neste aparelho</span>
+  <nav aria-label="Ver como"><button data-a="lado" data-v="morador">Morador</button><button data-a="lado" data-v="equipe">Equipe do bar</button></nav>
+</div>
+<div id="rede" role="status" hidden>Sem conexão. Os dados abaixo podem estar atrasados.</div>
+<div id="app"><p class="espera">Abrindo o bar…</p></div>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
