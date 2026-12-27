@@ -23,7 +23,10 @@
   gravar('bar.chave', chave)
   // o QR code do bar já traz o código (?c=...), então o morador não precisa digitar
   const doLink = new URLSearchParams(location.search).get('c')
-  if (doLink) gravar('bar.codigo', doLink)
+  // só na primeira vez que vê o link: um QR antigo não apaga o código certo digitado depois
+  if (doLink && doLink !== ler('bar.link')) { gravar('bar.codigo', doLink); gravar('bar.link', doLink) }
+  // fica preenchido neste aparelho para o próximo pedido
+  const GUARDA = ['nome', 'telefone', 'torre', 'apto', 'ponto', 'pedido']
   const onde = (p) => `Torre ${h(p.torre)}, apto ${h(p.apto)}`
 
   // ───── avisos ─────
@@ -44,7 +47,7 @@
   const acende = () => { if (lado === 'equipe' && document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}) }
 
   // ───── busca periódica ─────
-  const logado = () => lado === 'equipe' ? api.temEquipe() : api.temMorador()
+  const logado = () => lado === 'morador' || api.temEquipe()
   async function atualiza(forca) {
     clearTimeout(timer)
     const minha = ++vez
@@ -72,8 +75,7 @@
     } catch (e) {
       if (minha !== vez) return
       if (e.codigo === 'BAR01' || e.codigo === 'BAR02') {
-        lado === 'equipe' ? api.sairEquipe() : api.sairMorador()
-        dados = null; pinta(); avisa(e.message)
+        api.sairEquipe(); dados = null; pinta(); avisa(e.message)
         return
       }
       $('#rede').hidden = false
@@ -82,7 +84,7 @@
     timer = setTimeout(atualiza, lado === 'equipe' ? 4000 : 7000)
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { atualiza(); acende() } })
-  addEventListener('storage', (e) => { if (e.key === 'bar.demo2') atualiza() })
+  addEventListener('storage', (e) => { if (e.key === 'bar.demo4') atualiza() })
 
   async function faz(f, ok) {
     if (ocupado) return false
@@ -95,9 +97,9 @@
   function pinta() {
     $('#faixa').hidden = !api.demo
     document.querySelectorAll('#faixa button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === lado))
-    const tela = !logado() ? 'entrar-' + lado : lado
+    const tela = !logado() ? 'entrar' : lado
     // a tela de entrada não se redesenha: apagaria o que a pessoa digitou
-    if (!logado()) { if (tela !== ultimaTela) $('#app').innerHTML = lado === 'equipe' ? entradaEquipe() : entradaMorador() }
+    if (!logado()) { if (tela !== ultimaTela) $('#app').innerHTML = entradaEquipe() }
     else if (dados) {
       if (lado === 'equipe') {
         if (ultimaTela !== tela) $('#app').innerHTML = '<div id="eq-topo"></div><main id="eq" class="lado miolo"></main>'
@@ -105,11 +107,17 @@
         // Ajustes tem campos abertos: só desenha ao entrar na aba
         if (abaEq !== 'ajustes' || !$('#f-ajustes')) poe('#eq', { pedidos: quadro, dia: porApto, ajustes }[abaEq]())
       } else {
-        if (ultimaTela !== tela) $('#app').innerHTML = `<div id="topo"></div><div class="onde lado"><form id="f-pedir"><fieldset><legend>Onde você está?</legend><div class="areas" id="areas"></div></fieldset>
+        if (ultimaTela !== tela) $('#app').innerHTML = `<div id="topo"></div><div class="onde lado"><form id="f-pedir">
+          <div class="par"><label>Nome<input id="nome" required minlength="2" maxlength="60" autocomplete="name" value="${h(ler('bar.nome'))}"></label>
+          <label>Telefone<input id="telefone" type="tel" required maxlength="25" autocomplete="tel" placeholder="Com DDD" value="${h(ler('bar.telefone'))}"></label>
+          <label>Torre<input id="torre" required maxlength="20" autocomplete="off" value="${h(ler('bar.torre'))}"></label>
+          <label>Apartamento<input id="apto" required maxlength="10" autocomplete="off" value="${h(ler('bar.apto'))}"></label></div>
+          <fieldset><legend>Onde você está?</legend><div class="areas" id="areas"></div></fieldset>
           <label>Como achar você<input id="ponto" required maxlength="60" autocomplete="off" placeholder="Ex.: guarda-sol 14, mesa 3" value="${h(ler('bar.ponto'))}"></label>
           <label>O que você quer?<textarea id="pedido" required minlength="2" maxlength="500" rows="3" placeholder="Ex.: 2 águas de coco e uma batata frita">${h(ler('bar.pedido'))}</textarea></label>
-          <p class="erro" role="alert"></p><button class="p">Enviar pedido</button></form></div><main id="mo" class="lado miolo"></main>`
-        poe('#topo', `<header class="topo lado">${CENA}<div class="quem"><span>${h(dados.eu.nome)} · ${onde(dados.eu)}</span><button data-a="sair">Sair</button></div><h1>${h(dados.config.nome)}</h1><p class="aviso">${h(dados.config.aviso)}</p></header>`)
+          <label id="l-cod" ${api.demo || ler('bar.codigo') ? 'hidden' : ''}>Código do condomínio <span class="dica">(está no cartaz do bar)</span><input id="codigo" maxlength="20" autocomplete="off" autocapitalize="characters" value="${h(ler('bar.codigo'))}"></label>
+          <p class="erro" role="alert"></p><button class="p">Enviar pedido</button></form></div><main id="mo" class="lado miolo"></main>${api.demo ? '' : '<p class="rodape"><button class="l" data-a="lado" data-v="equipe">Sou da equipe do bar</button></p>'}`
+        poe('#topo', `<header class="topo lado">${CENA}<h1>${h(dados.config.nome)}</h1><p class="aviso">${h(dados.config.aviso)}</p></header>`)
         poe('#areas', Object.keys(AREA).map((a) => { const ab = dados.config[a + '_aberta']; return `<button type="button" data-a="area" data-v="${a}" aria-pressed="${area === a}" ${ab ? '' : 'disabled'}>${AREA[a]}${ab ? '' : '<small>Fechado agora</small>'}</button>` }).join(''))
         poe('#mo', `<h2 class="cat">Meus pedidos</h2>${meusPedidos()}`)
       }
@@ -126,12 +134,6 @@
     el._h = html; el.innerHTML = html
     if (alvo) el.querySelector(alvo)?.focus({ preventScroll: true })
   }
-  const entradaMorador = () => { const falta = !api.demo && !ler('bar.codigo'); return `<div class="entrada">${CENA}<div><h1>Peça sem sair do lugar</h1><p>Preencha uma vez só. O bar usa esses dados para achar você.</p></div>
-    <form class="cartao" id="f-entrar"><label>Seu nome<input id="c-nome" required minlength="2" maxlength="60" autocomplete="name"></label>
-    <div class="par"><label>Torre<input id="c-torre" required maxlength="20" autocomplete="off"></label><label>Apartamento<input id="c-apto" required maxlength="10" autocomplete="off"></label></div>
-    <label>Celular com DDD<input id="c-tel" type="tel" required maxlength="25" autocomplete="tel"></label>
-    <label id="l-cod" ${falta ? '' : 'hidden'}>Código do condomínio <span class="dica">(está no cartaz do bar)</span><input id="c-cod" ${falta ? 'required' : ''} maxlength="20" autocomplete="off" autocapitalize="characters" value="${h(ler('bar.codigo'))}"></label>
-    <p class="erro" role="alert"></p><button class="p">Continuar</button></form>${api.demo ? '' : '<button data-a="lado" data-v="equipe">Sou da equipe do bar</button>'}</div>` }
   const entradaEquipe = () => `<div class="entrada">${CENA}<h1>Equipe do bar</h1><form class="cartao" id="f-equipe">
     <label>E-mail<input id="e-mail" type="email" required autocomplete="username"></label><label>Senha<input id="e-senha" type="password" required autocomplete="current-password"></label>
     <p class="erro" role="alert"></p><button class="p">Entrar</button></form><button data-a="lado" data-v="morador">Sou morador</button></div>`
@@ -199,7 +201,7 @@
     area: (v) => { area = v; gravar('bar.area', v); pinta() },
     fecha: () => dlg.close(),
     desistir: (v) => pergunta('Cancelar este pedido?', 'O bar ainda não começou a preparar.', 'Cancelar pedido', '', () => faz(() => api.desistir(v), 'Pedido cancelado')),
-    sair: () => pergunta('Sair do app?', lado === 'equipe' ? 'Este aparelho para de receber os pedidos.' : 'Você vai precisar preencher seus dados de novo. Seus pedidos anteriores não aparecem mais neste aparelho.', 'Sair', '', () => { lado === 'equipe' ? api.sairEquipe() : api.sairMorador(); dados = null; atualiza(true) }),
+    sair: () => pergunta('Sair do app?', 'Este aparelho para de receber os pedidos.', 'Sair', '', () => { api.sairEquipe(); dados = null; atualiza(true) }),
     som: () => { ligaSom(); setTimeout(() => { toca(); pinta() }, 120) },
     abaeq: (v) => { abaEq = v; if (v === 'dia') { doDia = null; buscaDia() } pinta(); scrollTo(0, 0) },
     filtro: (v) => { filtro = v; pinta() },
@@ -216,23 +218,23 @@
   })
   document.addEventListener('input', (e) => {
     const { id, value } = e.target
-    if (id === 'ponto' || id === 'pedido') gravar('bar.' + id, value)
+    if (GUARDA.includes(id)) gravar('bar.' + id, value)
   })
   document.addEventListener('change', (e) => { if (e.target.id === 'dia' && e.target.value) { dia = e.target.value; doDia = null; pinta(); buscaDia() } })
 
   const envios = {
     'f-sim': () => { const f = dlg._sim; f(); dlg.close() },
-    'f-entrar': async () => {
-      const codigo = $('#c-cod').value.trim(), torre = $('#c-torre').value.trim().replace(/^torre\s+/i, ''), apto = $('#c-apto').value.trim().replace(/^(apartamento|apto?)\.?\s*/i, '')
-      if ($('#c-tel').value.replace(/\D/g, '').length < 10) throw new Error('Preencha o celular com DDD.')
-      try { await api.cadastrar({ codigo, nome: $('#c-nome').value.trim(), torre, apto, telefone: $('#c-tel').value.trim() }) }
-      catch (e) { if (e.codigo === 'BAR03') { gravar('bar.codigo', null); $('#l-cod').hidden = false; $('#c-cod').required = true } throw e }
-      atualiza(true)
-    },
     'f-equipe': async () => { await api.entrar($('#e-mail').value.trim(), $('#e-senha').value); atualiza(true); acende() },
     'f-pedir': async () => {
       if (!area || !dados.config[area + '_aberta']) throw new Error('Escolha onde você está.')
-      const p = await api.pedir({ chave, area, ponto: $('#ponto').value.trim(), pedido: $('#pedido').value.trim() })
+      const v = (id) => $('#' + id).value.trim(), codigo = v('codigo')
+      if (v('telefone').replace(/\D/g, '').length < 10) throw new Error('Preencha o telefone com DDD.')
+      if (!api.demo && !codigo) { $('#l-cod').hidden = false; throw new Error('Preencha o código do condomínio.') }
+      let p
+      try {
+        p = await api.pedir({ chave, nome: v('nome'), telefone: v('telefone'), torre: v('torre').replace(/^torre\s+/i, ''), apto: v('apto').replace(/^(apartamento|apto?)\.?\s*/i, ''), area, ponto: v('ponto'), pedido: v('pedido'), ...(!api.demo && { codigo }) })
+      } catch (e) { if (e.codigo === 'BAR03') { gravar('bar.codigo', null); $('#l-cod').hidden = false } throw e }
+      if (codigo) { gravar('bar.codigo', codigo); $('#l-cod').hidden = true }
       chave = uuid(); gravar('bar.chave', chave); gravar('bar.pedido', null); $('#pedido').value = ''
       avisa(`Pedido ${p.numero} enviado para o bar`); await atualiza(true); $('#mo').scrollIntoView({ block: 'start' })
     },

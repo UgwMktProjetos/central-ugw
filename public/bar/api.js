@@ -11,6 +11,9 @@
     url = url.replace(/\/$/, '')
     const KT = 'bar.token', KS = 'bar.equipe'
     let renovando = null
+    // chave secreta deste aparelho: serve só para mostrar os pedidos feitos nele
+    const token = ler(KT) || uuid() + uuid()
+    gravar(KT, token)
 
     async function http(caminho, corpo, bearer) {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000)
@@ -40,12 +43,11 @@
     }
     return {
       demo: false,
-      temMorador: () => !!ler(KT), temEquipe: () => !!ler(KS),
-      sairMorador: () => gravar(KT, null), sairEquipe: () => gravar(KS, null),
-      cadastrar: async (d) => gravar(KT, await pub('bar_cadastrar', { p_codigo: d.codigo, p_nome: d.nome, p_torre: d.torre, p_apto: d.apto, p_telefone: d.telefone })),
-      inicio: () => pub('bar_inicio', { p_token: ler(KT) }),
-      pedir: (d) => pub('bar_pedir', { p_token: ler(KT), p_chave: d.chave, p_area: d.area, p_ponto: d.ponto, p_pedido: d.pedido }),
-      desistir: (id) => pub('bar_desistir', { p_token: ler(KT), p_id: id }),
+      temEquipe: () => !!ler(KS),
+      sairEquipe: () => gravar(KS, null),
+      inicio: () => pub('bar_inicio', { p_token: token }),
+      pedir: (d) => pub('bar_pedir', { p_codigo: d.codigo, p_token: token, p_chave: d.chave, p_nome: d.nome, p_telefone: d.telefone, p_torre: d.torre, p_apto: d.apto, p_area: d.area, p_ponto: d.ponto, p_pedido: d.pedido }),
+      desistir: (id) => pub('bar_desistir', { p_token: token, p_id: id }),
       entrar: async (email, senha) => {
         try { guardar(await http('/auth/v1/token?grant_type=password', { email, password: senha })) }
         catch (e) { throw e.codigo === 'REDE' ? e : erro('E-mail ou senha incorretos.') }
@@ -58,7 +60,7 @@
   }
 
   function demo() {
-    const K = 'bar.demo2'
+    const K = 'bar.demo4'
     let mem = null
     const semente = () => {
       const ped = (numero, min, status, nome, torre, apto, area, ponto, pedido, meu = false) => {
@@ -66,13 +68,12 @@
         return { id: 'p' + numero, dia: diaLocal(), numero, nome, torre, apto, telefone: '(11) 5550-01' + (10 + numero), area, ponto, pedido, status, motivo: '', criado_em: t, mudou_em: t, meu }
       }
       return {
-        eu: { nome: 'Marina Alves', torre: 'B', apto: '1204', telefone: '(11) 5550-0114' },
         config: { nome: 'Bar do condomínio', codigo: 'PRAIA26', aviso: 'Peça por aqui e o bar leva até você.', praia_aberta: true, piscina_aberta: true, condominio_aberta: true },
         pedidos: [
           ped(1, 95, 'entregue', 'Paulo Reis', 'A', '301', 'piscina', 'Mesa 4', '2 mistos-quentes e 2 guaranás'),
           ped(2, 70, 'entregue', 'Carla Dias', 'C', '405', 'praia', 'Guarda-sol 21', '3 águas de coco'),
           ped(3, 21, 'caminho', 'Rafael Nunes', 'A', '1502', 'praia', 'Guarda-sol 7', '4 cervejas bem geladas e uma isca de peixe'),
-          ped(4, 12, 'preparo', 'Marina Alves', 'B', '1204', 'piscina', 'Espreguiçadeira perto do chuveiro', '2 sucos de abacaxi, um deles sem açúcar', true),
+          ped(4, 12, 'preparo', 'Marina Alves', 'B', '1204', 'piscina', 'Espreguiçadeira perto do chuveiro', '2 sucos de abacaxi, um deles sem açúcar'),
           ped(5, 4, 'novo', 'Carla Dias', 'C', '405', 'praia', 'Guarda-sol 21', '2 caipirinhas de limão e uma batata frita'),
           ped(6, 1, 'novo', 'João Teles', 'B', '203', 'condominio', 'Salão de festas', '1 x-burguer sem cebola, 1 coca e 2 picolés'),
         ],
@@ -90,17 +91,16 @@
     }
     return {
       demo: true, reiniciar: () => salvar(semente()),
-      temMorador: () => !!db().eu, temEquipe: () => true,
-      sairMorador: () => { const d = db(); d.eu = null; salvar(d) }, sairEquipe: () => {},
-      cadastrar: async ({ codigo, ...eu }) => { const d = db(); d.eu = eu; salvar(d) },
-      inicio: async () => { const d = copia(db()); return { config: d.config, eu: d.eu, pedidos: d.pedidos.filter((p) => p.meu).reverse().slice(0, 20) } },
+      temEquipe: () => true,
+      sairEquipe: () => {},
+      inicio: async () => { const d = copia(db()); return { config: d.config, pedidos: d.pedidos.filter((p) => p.meu).reverse().slice(0, 20) } },
       pedir: async (c) => {
         const d = db()
         const antes = d.pedidos.find((p) => p.chave === c.chave)
         if (antes) return copia(antes)
         if (!d.config[c.area + '_aberta']) throw erro('O bar não está atendendo nesse local agora.')
         const hoje = diaLocal(), agora = new Date().toISOString()
-        const p = { ...d.eu, ...c, id: uuid(), dia: hoje, numero: 1 + Math.max(0, ...d.pedidos.filter((x) => x.dia === hoje).map((x) => x.numero)), status: 'novo', motivo: '', criado_em: agora, mudou_em: agora, meu: true }
+        const p = { ...c, id: uuid(), dia: hoje, numero: 1 + Math.max(0, ...d.pedidos.filter((x) => x.dia === hoje).map((x) => x.numero)), status: 'novo', motivo: '', criado_em: agora, mudou_em: agora, meu: true }
         d.pedidos.push(p); salvar(d); return copia(p)
       },
       desistir: async (id) => mudar(id, 'novo', 'cancelado', 'Cancelado pelo morador', 'O bar já começou este pedido. Fale com a equipe para cancelar.'),
