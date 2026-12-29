@@ -127,6 +127,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac)}
 .spark{vertical-align:middle}
 .nt{border-left:3px solid var(--ac);padding:6px 10px;margin:8px 0;background:var(--bg3);border-radius:0 8px 8px 0;white-space:pre-wrap}
 .nt small{display:block;color:var(--tx2);margin-bottom:3px}
+.ct{background:var(--bg3);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.ctl{display:flex;gap:8px;align-items:center;font-size:13px}.ctl>span{color:var(--tx2);flex:0 0 92px}.ctl>b{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.cts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
 .nt.rv{border-left-color:#f59e0b}.nt.rv.ok{border-left-color:#22c55e;opacity:.6}.nt.rv.ok .tx{text-decoration:line-through}
 .cklist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .ckit{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg3);border-left:3px solid #f59e0b;border-radius:0 8px 8px 0}
@@ -217,8 +220,9 @@ html.emb .kanban{height:calc(100vh - 84px)}
   header .logo{margin-right:auto;font-size:15px}
   header .pri{padding:7px 10px;font-size:13px}
   header .ghost{padding:7px 9px}
-  nav a{padding:6px 9px;flex:1;text-align:center}
+  nav a{padding:6px 9px;flex:1 0 auto;text-align:center}
   html.emb main,main{padding:10px 8px}
+
   .kanban{height:calc(100dvh - 140px);scroll-snap-type:x mandatory;gap:10px;padding:0 4px 8px}
   .col{flex:0 0 86vw;max-width:none}
   .thumb{height:140px}
@@ -239,6 +243,7 @@ html.emb .kanban{height:calc(100vh - 84px)}
     <a href="#/painel" data-v="painel">Painel</a>
     <a href="#/lista" data-v="lista">Lista</a>
     <a href="#/ganchos" data-v="ganchos">Ganchos</a>
+    <a href="#/bancos" data-v="bancos">🏦 Dados bancários</a>
     <a href="#/config" data-v="config">Configurações</a>
   </nav>
   <button class="ghost" id="bInst" hidden>⬇ Instalar no computador</button>
@@ -409,13 +414,19 @@ async function delMedia(ids){ if(!ids.length) return; if(modo==='online'){ if(ca
   else if(modo==='local') await itx('media','readwrite',s=>ids.forEach(id=>s.delete(id))); }
 function hydrate(){ document.querySelectorAll('[data-media]').forEach(async el=>{ if(el.getAttribute('src')) return; const u=await mediaURL(el.dataset.media); if(u) el.src=u; }); }
 
+/* ---------- contas (Pix e dados bancários): um cadastro só; cada funil aponta para as contas que usa ---------- */
+async function saveConta(c){ if(modo==='carregando') await prontoP; c.atualizadoEm=new Date().toISOString(); const i=contas.findIndex(x=>x.id===c.id); if(i>=0) contas[i]=c; else contas.push(c); const d=clone(c);
+  if(modo==='online') gravar('c'+c.id,()=>cdb.doc('contas/'+c.id).set(d)); else if(modo==='local') await itx('kv','readwrite',s=>s.put(clone(contas),'contas')); }
+async function deleteConta(id){ contas=contas.filter(c=>c.id!==id);
+  if(modo==='online') gravar('c'+id,()=>cdb.doc('contas/'+id).delete()); else if(modo==='local') await itx('kv','readwrite',s=>s.put(clone(contas),'contas')); }
+
 /* ---------- estado ---------- */
-let cfg=clone(CFG_PADRAO), offers=[], route={};
+let cfg=clone(CFG_PADRAO), offers=[], contas=[], route={};
 const ui = { filtros:{busca:'',nicho:'',pais:'',status:'',x1:'',tend:'',notaMin:''}, sort:{col:'nota',dir:-1},
   g:{angulo:'',nicho:'',origem:'',venc:false}, quick:null, busca:null, dlgRes:null };
 
 function normalize(o){ o.sinais??={}; o.historicoSinais??=[]; o.concorrente??={}; o.concorrente.script??={}; o.concorrente.prints??=[];
-  o.produto??={}; o.produto.upsells??=[]; o.criterios??={}; o.criativos??=[]; o.testes??=[]; o.notas??=[]; o.revisao??=[]; o.revisao=o.revisao.flatMap(r=>{ const ls=linhasRev(r.texto); return ls.length>1?ls.map((t,k)=>({...r,id:(r.id||uid())+'_'+k,texto:t})):[{...r,texto:ls[0]??r.texto}]; }); o.historicoStatus??=[];
+  o.produto??={}; o.produto.upsells??=[]; o.criterios??={}; o.criativos??=[]; o.testes??=[]; o.notas??=[]; o.revisao??=[]; o.revisao=o.revisao.flatMap(r=>{ const ls=linhasRev(r.texto); return ls.length>1?ls.map((t,k)=>({...r,id:(r.id||uid())+'_'+k,texto:t})):[{...r,texto:ls[0]??r.texto}]; }); o.historicoStatus??=[]; o.uso??={}; o.uso.contas??=[];
   o.status=migraSt(o.status); o.historicoStatus.forEach(h=>{ h.de=migraSt(h.de); h.para=migraSt(h.para); }); return o; }
 function novaOferta(base={}){ const agora=new Date().toISOString();
   return normalize({id:uid(), nome:'', status:'minerada', pais:'Brasil', moeda:'BRL', prioridade:'media', mineradaEm:agora, statusDesde:agora, ...base}); }
@@ -585,8 +596,8 @@ function vLista(){ const f=ui.filtros, fs=(k,opts,ph)=>`<select data-filtro="${k
   <div class="box scroll" style="padding:0"><table class="tbl"><thead><tr>${COLS.map(c=>`<th class="sort" data-act="sort" data-col="${c[0]}">${c[1]}${ui.sort.col===c[0]?(ui.sort.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody id="ltbody">${listaRows()}</tbody></table></div>`; }
 
 function vOferta(o,tab){
-  const TABS=[['origem','Origem e sinais'],['criativos',`Criativos (${o.criativos.length})`]]; const rp=revPend(o); TABS.splice(0,0,['revisao',`📝 Revisão${o.revisao.length?` (${o.revisao.length-rp}/${o.revisao.length})`:''}`]);
-  const body = tab==='x1'?tX1(o):tab==='produto'?tProduto(o):tab==='criativos'?tCriativos(o):tab==='testes'?tTestes(o):tab==='notas'?tNotas(o):tab==='revisao'?tRevisao(o):tOrigem(o,calcNota(o));
+  const TABS=[['uso','🏦 Página e Pix'],['origem','Origem e sinais'],['criativos',`Criativos (${o.criativos.length})`]]; const rp=revPend(o); TABS.splice(0,0,['revisao',`📝 Revisão${o.revisao.length?` (${o.revisao.length-rp}/${o.revisao.length})`:''}`]);
+  const body = tab==='x1'?tX1(o):tab==='produto'?tProduto(o):tab==='criativos'?tCriativos(o):tab==='testes'?tTestes(o):tab==='notas'?tNotas(o):tab==='revisao'?tRevisao(o):tab==='uso'?tUso(o):tOrigem(o,calcNota(o));
   return `<div class="ohead"><a class="btn ghost" href="#/kanban">← Voltar</a>${inp('nome',o.nome,'text','class="otitle" placeholder="Nome da oferta"')}
   ${opTag(o)}<select id="statusSel" aria-label="Status">${STATUS.map(s=>`<option value="${s.id}" ${s.id===o.status?'selected':''}>${s.nome}</option>`).join('')}</select>
   ${tagHTML(reguaOferta(o))}${notaHTML(o,true)}${podeCriacao(o)?`<button data-act="criacao" class="${o.criacao?.n?'':'pri'}" title="Mandar pedido de ads e copies para a editora e a copywriter">🎬 ${o.criacao?.n?`Criação (${o.criacao.n})`:'Mandar para a criação'}</button>`:''}<button data-act="duplicar">⧉ Duplicar</button><button class="danger" data-act="excluir">🗑 Excluir</button></div>
@@ -691,6 +702,38 @@ function tNotas(o){ return `<section class="box"><textarea id="novaNota" placeho
   ${[...o.notas].map((n,i)=>({...n,i})).reverse().map(n=>`<div class="nt"><small>${fmtDH(n.em)} <button class="sm ghost danger" data-act="rmNota" data-i="${n.i}">✕</button></small>${esc(n.texto)}</div>`).join('')}</section>
   <section class="box"><h3>Histórico de status</h3>${o.historicoStatus.length?[...o.historicoStatus].reverse().map(h=>`<div class="linha"><span class="mut">${fmtDH(h.em)}</span> ${stInfo(h.de).nome} → <b>${stInfo(h.para).nome}</b>${h.motivo?` <span class="mut">(${esc(h.motivo)})</span>`:''}</div>`).join(''):vazio('Sem mudanças ainda.')}</section>`; }
 
+/* página em uso + contas do funil */
+const CT_CAMPOS=[['titular','Titular'],['doc','CPF/CNPJ'],['pix','Chave Pix'],['banco','Banco'],['agencia','Agência'],['conta','Conta'],['obs','Observação']];
+const contasOrd=()=>[...contas].sort((a,b)=>nomeConta(a).localeCompare(nomeConta(b),'pt-BR',{numeric:true}));
+function nomeConta(c){ return c.apelido||c.titular||c.banco||'(sem nome)'; }
+function rotConta(c,k,l){ return k==='pix'&&c.pixTipo?`Pix (${c.pixTipo})`:k==='conta'&&c.tipo?`Conta ${c.tipo}`:l; }
+function txtConta(c){ return CT_CAMPOS.filter(([k])=>k!=='obs'&&c[k]).map(([k,l])=>`${rotConta(c,k,l)}: ${c[k]}`).join('\n'); }
+function contaHTML(c,noFunil){ const us=offers.filter(o=>o.uso.contas.includes(c.id));
+  return `<div class="ct"><div class="row" style="justify-content:space-between"><b style="font-size:15px">${esc(nomeConta(c))}</b>${c.operacao?`<span class="chip">OP. ${esc(c.operacao)}</span>`:''}</div>
+  ${CT_CAMPOS.filter(([k])=>c[k]).map(([k,l])=>`<div class="ctl"><span>${esc(rotConta(c,k,l))}</span><b>${esc(c[k])}</b>${k==='obs'?'':`<button class="sm ghost" data-act="copyTxt" data-txt="${esc(c[k])}" title="Copiar" aria-label="Copiar ${esc(l)}">📋</button>`}</div>`).join('')||'<div class="mut">Sem dados ainda. Clique em Editar.</div>'}
+  ${noFunil?'':`<div class="mut" style="font-size:12px">${us.length?'Em uso em: '+us.map(o=>`<a href="#/oferta/${esc(o.id)}/uso"><b>${esc(o.nome||'(sem nome)')}</b></a>`).join(', '):'Nenhum funil usando'}</div>`}
+  <div class="row" style="margin-top:auto">${txtConta(c)?`<button class="sm" data-act="copyTxt" data-txt="${esc(txtConta(c))}">📋 Copiar tudo</button>`:''}<button class="sm" data-act="edConta" data-id="${esc(c.id)}">✏️ Editar</button><span class="grow"></span>${noFunil?`<button class="sm ghost danger" data-act="tiraConta" data-id="${esc(c.id)}">Tirar do funil</button>`:`<button class="sm ghost danger" data-act="rmConta" data-id="${esc(c.id)}">Excluir</button>`}</div></div>`; }
+function tUso(o){ const u=o.uso, minhas=u.contas.map(id=>contas.find(c=>c.id===id)).filter(Boolean), livres=contasOrd().filter(c=>!u.contas.includes(c.id));
+  return `<section class="box"><h3>📄 Página em uso neste funil</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))">
+  ${fld('Nome da página',inp('uso.pagina',u.pagina,'text','placeholder="A nossa página que está rodando"'))}
+  ${fld('Link da página',`<div class="row" style="flex-wrap:nowrap">${inp('uso.paginaLink',u.paginaLink,'url','placeholder="https://..."')}${linkBtn(u.paginaLink)}</div>`)}
+  ${fld('Observação',inp('uso.obs',u.obs,'text','placeholder="Ex.: perfil, BM, página reserva"'))}</div></section>
+  <section class="box"><h3>🏦 Pix e dados bancários deste funil</h3>
+  <div class="row" style="margin-bottom:12px">${livres.length?`<select id="usoConta" aria-label="Escolher conta cadastrada" style="width:auto;max-width:100%"><option value="">Escolher conta cadastrada…</option>${livres.map(c=>`<option value="${esc(c.id)}">${esc(nomeConta(c))}${c.banco&&c.banco!==nomeConta(c)?' · '+esc(c.banco):''}</option>`).join('')}</select>`:''}<button class="pri" data-act="novaConta" data-funil="1">＋ Cadastrar conta nova</button></div>
+  ${minhas.length?`<div class="cts">${minhas.map(c=>contaHTML(c,true)).join('')}</div>`:vazio('Nenhuma conta neste funil ainda.')}</section>`; }
+function vBancos(){ return `<div class="row" style="justify-content:space-between;margin-bottom:12px"><div><b style="font-size:17px">🏦 Dados bancários</b><div class="mut" style="font-size:13px">Todas as contas e chaves Pix. Ao editar aqui, muda em todos os funis que usam a conta. Não guarde senhas aqui.</div></div><button class="pri" data-act="novaConta">＋ Nova conta</button></div>
+  ${contas.length?`<div class="cts">${contasOrd().map(c=>contaHTML(c)).join('')}</div>`:vazio(modo==='carregando'?'Carregando…':'Nenhuma conta cadastrada ainda.')}`; }
+function abrirConta(c,ofertaId){ const n=!c; c=c||{}; const t=(k,l,ph='')=>fld(l,`<input name="${k}" value="${esc(c[k])}" placeholder="${ph}" autocomplete="off">`), s=(k,l,ops)=>fld(l,`<select name="${k}"><option value="">—</option>${ops.map(v=>`<option ${c[k]===v?'selected':''}>${v}</option>`).join('')}</select>`);
+  showModal(`<h2>${n?'＋ Nova conta':'✏️ Editar conta'}</h2><form id="ctForm" data-id="${esc(c.id||'')}" data-oferta="${esc(ofertaId||'')}"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))">
+  ${t('apelido','Nome para identificar','Ex.: Conta principal')}${s('operacao','Operação',['Vinícius','UGW'])}${t('titular','Titular')}${t('doc','CPF/CNPJ')}
+  ${s('pixTipo','Tipo da chave Pix',['CPF','CNPJ','Celular','E-mail','Aleatória'])}${t('pix','Chave Pix')}${t('banco','Banco')}${t('agencia','Agência')}${t('conta','Número da conta')}${s('tipo','Tipo de conta',['corrente','poupança','de pagamento'])}</div>
+  <div style="margin-top:10px">${t('obs','Observação')}</div><div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" data-act="fechar">Cancelar</button><button class="pri" type="submit">Salvar</button></div></form>`,'lg'); $('#ctForm [name=apelido]').focus(); }
+async function salvarConta(form){ const v=Object.fromEntries([...new FormData(form)].map(([k,x])=>[k,x.trim()])), id=form.dataset.id, oid=form.dataset.oferta;
+  if(!['apelido','titular','pix','banco','conta'].some(k=>v[k])) return toast('Preencha pelo menos o nome ou a chave Pix');
+  const c={...(contas.find(x=>x.id===id)||{id:id||uid(),criadoEm:new Date().toISOString()}),...v}; await saveConta(c);
+  const o=oid&&offers.find(x=>x.id===oid); if(o&&!o.uso.contas.includes(c.id)){ o.uso.contas.push(c.id); await saveOffer(o); }
+  closeModal(); render(); toast('Conta salva ✔'); }
+
 function vGanchos(){ const g=ui.g; let l=offers.flatMap(o=>o.criativos.map((c,i)=>({o,c,i})));
   l=l.filter(({o,c})=>(!g.angulo||c.angulo===g.angulo)&&(!g.nicho||o.nicho===g.nicho)&&(!g.origem||c.origem===g.origem)&&(!g.venc||c.status==='vencedor'));
   const fs=(k,opts,ph)=>`<select data-gfiltro="${k}"><option value="">${ph}</option>${opts.map(o=>{const[v,lb]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}" ${g[k]==v?'selected':''}>${esc(lb)}</option>`}).join('')}</select>`;
@@ -707,7 +750,7 @@ function vConfig(){ const r=cfg.regua, w=cfg.pesos, f=(lab,path,val)=>fld(lab,`<
   <h4>Referências para nota máxima</h4><div class="grid">${f('Dias rodando','refs.diasBom',cfg.refs.diasBom)}${f('Anúncios ativos','refs.ativosBom',cfg.refs.ativosBom)}</div></section>
   <section class="box"><h3>Câmbio padrão (moeda por US$ 1)</h3><div class="grid">${MOEDAS.map(m=>f(m,'cambio.'+m,cfg.cambio[m])).join('')}</div></section>
   <section class="box"><h3>Listas (uma por linha)</h3><div class="grid">${[['nichos','Nichos'],['angulos','Ângulos'],['formatos','Formatos'],['motivos','Motivos de descarte']].map(([k,l])=>fld(l,`<textarea data-cfg-list="${k}" style="min-height:180px">${esc(cfg.listas[k].join('\n'))}</textarea>`)).join('')}</div></section>
-  <section class="box"><h3>Backup</h3><p class="mut" style="margin-top:-4px">${modo==='online'?'As ofertas ficam salvas na sua conta do Claude (aparecem no PC e no celular). O backup guarda os dados; prints e vídeos continuam guardados aqui no Swipe.':'Os dados ficam salvos neste navegador. Exporte o backup de vez em quando (o JSON leva também prints e vídeos).'}</p>
+  <section class="box"><h3>Backup</h3><p class="mut" style="margin-top:-4px">${modo==='online'?'As ofertas ficam salvas na sua conta do Claude (aparecem no PC e no celular). O backup guarda os dados; prints e vídeos continuam guardados aqui no Swipe. Os dados bancários não vão no backup.':'Os dados ficam salvos neste navegador. Exporte o backup de vez em quando (o JSON leva também prints e vídeos).'}</p>
   <div class="row"><button class="pri" data-act="exportJSON">⬇ Exportar backup (JSON)</button><button data-act="exportCSV">⬇ Exportar planilha (CSV)</button>
   <label class="btn">⬆ Importar backup<input type="file" accept=".json,application/json" data-import style="display:none"></label><button class="danger" data-act="apagarTudo">Apagar tudo</button></div></section>`; }
 
@@ -717,7 +760,7 @@ function parseRoute(){ const p=(location.hash.replace(/^#\/?/,'')||'kanban').spl
 const curOffer = ()=> route.view==='oferta' ? offers.find(o=>o.id===route.id) : null;
 function render(){ route=parseRoute(); renderPend=false; document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===route.view));
   let h; switch(route.view){
-    case 'kanban': h=vKanban(); break; case 'lista': h=vLista(); break; case 'ganchos': h=vGanchos(); break; case 'config': h=vConfig(); break;
+    case 'kanban': h=vKanban(); break; case 'lista': h=vLista(); break; case 'ganchos': h=vGanchos(); break; case 'config': h=vConfig(); break; case 'bancos': h=vBancos(); break;
     case 'oferta': { const o=curOffer(); h=o?vOferta(o,route.tab||'revisao'):vazio(modo==='carregando'?'Carregando…':'Oferta não encontrada.'); break; }
     default: h=vPainel(); }
   $('#app').innerHTML=h; hydrate(); }
@@ -917,6 +960,13 @@ const ACOES = {
   async addHist(){ const o=curOffer(), d=$('#hData').value, a=$('#hAtivos').value; if(!d||a==='') return toast('Informe data e anúncios ativos');
     const ex=o.historicoSinais.find(h=>h.data===d); if(ex) ex.ativos=+a; else o.historicoSinais.push({data:d,ativos:+a}); await saveOffer(o); render(); toast('Anúncios ativos registrados ✔'); },
   async rmHist(el){ const o=curOffer(); o.historicoSinais.splice(+el.dataset.i,1); await saveOffer(o); render(); },
+  novaConta(el){ abrirConta(null,el.dataset.funil?curOffer()?.id:''); },
+  edConta(el){ const c=contas.find(x=>x.id===el.dataset.id); if(c) abrirConta(c); },
+  async tiraConta(el){ const o=curOffer(); if(!o) return; o.uso.contas=o.uso.contas.filter(x=>x!==el.dataset.id); await saveOffer(o); render(); toast('Conta tirada do funil (continua em Dados bancários)'); },
+  async rmConta(el){ const id=el.dataset.id, c=contas.find(x=>x.id===id); if(!c) return; const n=offers.filter(o=>o.uso.contas.includes(id)).length;
+    if(!await dlgConfirm(`Excluir a conta "${nomeConta(c)}"?`,'Excluir',(n?`Ela está em uso em ${n} ${n>1?'funis':'funil'} e vai sair de lá também. `:'')+'Não dá para desfazer.')) return;
+    for(const o of offers.filter(o=>o.uso.contas.includes(id))){ o.uso.contas=o.uso.contas.filter(x=>x!==id); await saveOffer(o); }
+    await deleteConta(id); render(); toast('Conta excluída'); },
   async rmPrint(el){ const o=curOffer(); o.concorrente.prints.splice(+el.dataset.i,1); await saveOffer(o); render(); },
   async addUpsell(){ const o=curOffer(); o.produto.upsells.push({nome:'',preco:null,taxa:null}); await saveOffer(o); render(); },
   async rmUpsell(el){ const o=curOffer(); o.produto.upsells.splice(+el.dataset.i,1); await saveOffer(o); render(); },
@@ -943,7 +993,7 @@ const ACOES = {
   async addNota(){ const o=curOffer(), t=$('#novaNota').value.trim(); if(!t) return; o.notas.push({em:new Date().toISOString(),texto:t}); await saveOffer(o); render(); toast('Anotação salva ✔'); },
   async rmNota(el){ const i=+el.dataset.i; if(!await dlgConfirm('Apagar esta anotação?','Apagar')) return; const o=curOffer(); o.notas.splice(i,1); await saveOffer(o); render(); },
   async duplicar(){ const o=curOffer(), c=normalize(clone(o)); const agora=new Date().toISOString();
-    Object.assign(c,{id:uid(),nome:o.nome+' (cópia)',testes:[],notas:[],historicoStatus:[],status:o.status==='descartada'?'minerada':o.status,mineradaEm:agora,statusDesde:agora,motivoDescarte:null});
+    Object.assign(c,{id:uid(),nome:o.nome+' (cópia)',testes:[],notas:[],historicoStatus:[],uso:{contas:[]},status:o.status==='descartada'?'minerada':o.status,mineradaEm:agora,statusDesde:agora,motivoDescarte:null});
     c.criativos.forEach(x=>x.id=uid()); await saveOffer(c); go('#/oferta/'+c.id); toast('Oferta duplicada ✔'); },
   excluir(){ excluirOferta(curOffer()); },
   exportJSON(){ exportJSON(); }, exportCSV(){ exportCSV(); },
@@ -959,10 +1009,12 @@ document.addEventListener('click',e=>{
   const fn=ACOES[el.dataset.act]; if(fn){ if(el.tagName==='BUTTON') e.preventDefault(); fn(el,e); } });
 document.addEventListener('submit',e=>{ e.preventDefault();
   if(e.target.id==='qForm') salvarNova(false);
+  if(e.target.id==='ctForm') salvarConta(e.target);
   if(e.target.id==='dlgForm') responder($('#dlgInp').value.trim()); });
 function readVal(el){ if(el.dataset.type==='num') return el.value===''?null:parseFloat(el.value); return el.value; }
 document.addEventListener('change',async e=>{ const el=e.target, o=curOffer();
   if(el.id==='statusSel' && o){ await setStatus(o,el.value); return; }
+  if(el.id==='usoConta' && o){ if(el.value&&!o.uso.contas.includes(el.value)){ o.uso.contas.push(el.value); await saveOffer(o); render(); toast('Conta colocada no funil ✔'); } return; }
   if(el.dataset.bind && o){ const p=el.dataset.bind; setPath(o,p,readVal(el)); if(p==='pais') o.moeda=paisInfo(o.pais).moeda;
     await saveOffer(o); render(); return; }
   if(el.dataset.upload==='rev' && o){ revAddPend([...el.files]); return; }
@@ -1048,11 +1100,12 @@ if(CENTRAL) window.claude={ use:n=>Promise.resolve(CENTRAL[n]??null) };
     const tm=setTimeout(()=>{ if(!carregou) banner('Ainda não consegui buscar as ofertas. Confira a internet; a página continua tentando.'); },10000);
     cdb.collection('offers').onSnapshot(s=>{ offers=s.docs.map(d=>normalize(clone(d.data()))); if(!s.metadata.fromCache){ carregou=true; clearTimeout(tm); banner(''); } renderSeguro(); },
       e=>{ clearTimeout(tm); banner('Não consegui ler as ofertas ('+e.code+'). Recarregue a página mais tarde.'); });
+    cdb.collection('contas').onSnapshot(s=>{ contas=s.docs.map(d=>clone(d.data())); renderSeguro(); },()=>{});
     cdb.doc('cfg/main').onSnapshot(s=>{ if(s.exists){ cfg=mergeDeep(clone(CFG_PADRAO),clone(s.data())); applyTheme(); renderSeguro(); } },()=>{});
   } else {
     try{ await idbOpen(); modo='local'; }catch{ modo='off'; banner('Este navegador não deixa salvar. Abra pelo link do Claude.'); }
     pronto();
-    if(modo==='local'){ const salvo=await itx('kv','readonly',s=>s.get('cfg')); cfg=mergeDeep(clone(CFG_PADRAO),salvo||{});
+    if(modo==='local'){ const salvo=await itx('kv','readonly',s=>s.get('cfg')); cfg=mergeDeep(clone(CFG_PADRAO),salvo||{}); contas=(await itx('kv','readonly',s=>s.get('contas')))||[];
       offers=(await itx('offers','readonly',s=>s.getAll())).map(normalize);
       if(!offers.length && !(await itx('kv','readonly',s=>s.get('exemplos')))){ for(const o of exemplos()) await saveOffer(o); await itx('kv','readwrite',s=>s.put(true,'exemplos')); } }
     carregou=true; applyTheme(); render(); }
