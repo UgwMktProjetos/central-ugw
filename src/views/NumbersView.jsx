@@ -41,15 +41,29 @@ const EMAIL_FILTROS = [{ value: '', label: 'E-mail: Todos' }, { value: 'falta', 
 
 const inPlatform = (c, p) => !p || (p === 'leona' ? c.status === 'ativo' : isWarming(c))
 
+// Vários filtros ao mesmo tempo. A preferência antiga era um texto só ('' ou 'desconectado'); a nova é uma lista.
+const lista = (v) => (Array.isArray(v) ? v : v ? [v] : [])
+const alterna = (k) => (v) => { const l = lista(v); return l.includes(k) ? l.filter((x) => x !== k) : [...l, k] }
+
+/** Situações marcadas: somam entre si (Desconectados + Em Análise = os dois).
+ *  Chips Fortes é etiqueta, então restringe (Desconectados + Chips Fortes = os fortes que caíram); Quebra Galho restringe o ChipFlow. */
+function naSituacao(c, marcadas) {
+  if (marcadas.includes('fortes') && !inStatus(c, 'fortes')) return false
+  const outras = marcadas.filter((k) => k !== 'fortes' && !(k === 'aquecimento' && marcadas.includes('quebra_galho')))
+  return !outras.length || outras.some((k) => inStatus(c, k))
+}
+
 export default function NumbersView() {
   const { data, derived, actions } = useStore()
   const flows = useFlows()
   const [q, setQ] = useState('')
   // filtros, ordem e colunas ficam salvos no perfil de cada usuário
-  const [status, setStatus] = usePref('numeros.situacao', '')
+  const [statusPref, setStatus] = usePref('numeros.situacao', [])
+  const situacoes = useMemo(() => lista(statusPref), [statusPref])
   const [platform, setPlatform] = usePref('numeros.plataforma', '')
   const [sub, setSub] = usePref('numeros.sub', '')
-  const [aparelho, setAparelho] = usePref('numeros.aparelho', '') // '' = todos · '-' = sem celular
+  const [aparelhoPref, setAparelho] = usePref('numeros.aparelho', []) // vazio = todos · '-' = sem celular
+  const aparelhos = useMemo(() => lista(aparelhoPref), [aparelhoPref])
   const subOpt = SUBFILTERS[platform]?.find((o) => o.value === sub)
   const subTest = subOpt?.test
   // Chips Fortes (Todos): traz os fortes de qualquer situação (desconectados, Leona e ChipFlow), não só os do ChipFlow
@@ -95,8 +109,8 @@ export default function NumbersView() {
   const rows = useMemo(() => {
     const dq = digits(q); const lq = q.toLowerCase()
     const list = data.chips
-      .filter((c) => (status ? inStatus(c, status) : !reposicao.substituidos.has(c.id)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
-        && (!aparelho || (aparelho === '-' ? !c.celular : c.celular === aparelho))
+      .filter((c) => (situacoes.length ? naSituacao(c, situacoes) : !reposicao.substituidos.has(c.id)) && inPlatform(c, platformFiltro) && (!subTest || subTest(c))
+        && (!aparelhos.length || aparelhos.includes(c.celular || '-'))
         && (!comEmail || !filtroEmail || (filtroEmail === 'ok' ? !!c.email_cadastrado_em : !c.email_cadastrado_em && !!emailDe[c.id] && c.status !== 'perdido'))
         && (!filtroDuas || (filtroDuas === 'ok' ? !!c.duas_etapas_em : !c.duas_etapas_em && c.status !== 'perdido')))
       .filter((c) => !q || (dq && digits(c.number).includes(dq)) || [c.nickname, c.offer, c.device, c.carrier, c.connection_ref, c.notes, c.caracteristicas, c.running_on, c.wa_account, sourceOf(c)]
@@ -139,7 +153,7 @@ export default function NumbersView() {
       // empate (mesmo chip): desempata pelo telefone
       return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.c.number.localeCompare(b.c.number)
     })
-  }, [data.chips, aparelho, stats, q, status, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe, reposicao, filtroDuas])
+  }, [data.chips, aparelhos, stats, q, situacoes, platformFiltro, subTest, sort, derived, comEmail, filtroEmail, emailDe, reposicao, filtroDuas])
 
   const totals = useMemo(() => {
     const t = { n: rows.length, cost: 0, drops: 0, byStatus: {} }
@@ -244,11 +258,16 @@ export default function NumbersView() {
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="rounded-full bg-white/5 ring-1 ring-white/10 px-3 py-1"><b className="text-slate-100">{data.chips.length}</b> números no total</span>
         {ALL_STATUSES.map((s) => (
-          <button key={s.key} onClick={() => setStatus((v) => (v === s.key ? '' : s.key))}
-            className={cx('rounded-full px-3 py-1 ring-1 flex items-center gap-1.5', status === s.key ? cx(s.soft, s.text, s.ring) : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
+          <button key={s.key} aria-pressed={situacoes.includes(s.key)} onClick={() => setStatus(alterna(s.key))}
+            className={cx('rounded-full px-3 py-1 ring-1 flex items-center gap-1.5', situacoes.includes(s.key) ? cx(s.soft, s.text, s.ring) : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
             <span className={cx('h-1.5 w-1.5 rounded-full', s.dot)} />{s.label} <b>{data.chips.filter((c) => inStatus(c, s.key)).length}</b>
           </button>
         ))}
+        {situacoes.length + aparelhos.length > 0 && (
+          <button onClick={() => { setStatus([]); setAparelho([]) }} className="rounded-full px-3 py-1 ring-1 ring-white/20 text-slate-200 hover:bg-white/10">
+            Mostrando <b>{rows.length}</b> · ✕ Limpar
+          </button>
+        )}
       </div>
 
       {/* aparelhos: quantos chips em cada um (e quantos WhatsApps ele comporta) — toque para filtrar */}
@@ -260,28 +279,28 @@ export default function NumbersView() {
           if (k === '-' && !n) return null
           const cheio = cap && n >= cap.whats
           return (
-            <button key={k} onClick={() => setAparelho((v) => (v === k ? '' : k))} title={cap ? `${cap.label}: ${cap.whats} WhatsApp(s) — ${cap.info}` : undefined}
-              className={cx('rounded-full px-2.5 py-1 ring-1', aparelho === k ? 'bg-white text-black ring-white' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
-              {k === '-' ? 'Sem celular' : celularLabel(k)} <b className={cx(aparelho !== k && cheio && 'text-amber-300')}>{n}{cap ? '/' + cap.whats : ''}</b>
+            <button key={k} aria-pressed={aparelhos.includes(k)} onClick={() => setAparelho(alterna(k))} title={cap ? `${cap.label}: ${cap.whats} WhatsApp(s) — ${cap.info}` : undefined}
+              className={cx('rounded-full px-2.5 py-1 ring-1', aparelhos.includes(k) ? 'bg-white text-black ring-white' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
+              {k === '-' ? 'Sem celular' : celularLabel(k)} <b className={cx(!aparelhos.includes(k) && cheio && 'text-amber-300')}>{n}{cap ? '/' + cap.whats : ''}</b>
             </button>
           )
         })}
       </div>
 
       {/* Reposição: chips perdidos que ainda não ganharam um chip novo com o mesmo número */}
-      {!status && reposicao.faltam.length > 0 && (
+      {!situacoes.length && reposicao.faltam.length > 0 && (
         <div className="rounded-xl bg-red-500/10 ring-1 ring-red-500/40 px-4 py-2.5 text-sm text-red-100 flex flex-wrap items-center gap-2">
           <b>🚨 Repor {reposicao.faltam.length === 1 ? '1 Chip' : `${reposicao.faltam.length} Chips`}:</b>
           <span className="flex-1 min-w-[14rem]">{reposicao.faltam.map((c) => c.nickname || fmtPhone(c.number)).join(', ')}. Estão em Reposição e ainda não têm um chip novo com o mesmo número.</span>
-          <Button size="sm" onClick={() => setStatus('perdido')}>Ver Reposição</Button>
+          <Button size="sm" onClick={() => setStatus(['perdido'])}>Ver Reposição</Button>
         </div>
       )}
 
       {/* filtros */}
       <div className="flex flex-wrap gap-2">
         <Input className="flex-1 min-w-[240px]" placeholder="🔎 Buscar número, chip, conta, problema, característica…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Select className="!w-auto min-w-[170px] flex-1 sm:flex-none" value={status} onChange={(e) => setStatus(e.target.value)}
-          options={[{ value: '', label: 'Todas Situações' }, ...ALL_STATUSES.map((s) => ({ value: s.key, label: s.label }))]} />
+        <Select className="!w-auto min-w-[170px] flex-1 sm:flex-none" value={situacoes.length > 1 ? '__varias' : situacoes[0] ?? ''} onChange={(e) => { if (e.target.value !== '__varias') setStatus(lista(e.target.value)) }}
+          options={[{ value: '', label: 'Todas Situações' }, ...(situacoes.length > 1 ? [{ value: '__varias', label: `${situacoes.length} Situações` }] : []), ...ALL_STATUSES.map((s) => ({ value: s.key, label: s.label }))]} />
         <Select className="!w-auto min-w-[170px] flex-1 sm:flex-none" value={platform} onChange={(e) => { setPlatform(e.target.value); setSub('') }} options={PLATFORMS} />
         {platform ? <Select className="!w-auto min-w-[190px] flex-1 sm:flex-none" value={sub} onChange={(e) => setSub(e.target.value)} options={SUBFILTERS[platform].map(({ value, label }) => ({ value, label }))} />
           : null}

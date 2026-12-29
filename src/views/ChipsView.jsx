@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react'
 import ChipCard from '../components/ChipCard'
 import { Empty, Input, Select } from '../components/ui'
-import { DISCARDED, missingInLeona, SOURCES, sourceOf, STATUS, STATUSES } from '../lib/constants'
+import { DISCARDED, missingInLeona, showsStrong, SOURCES, sourceOf, STATUS, STATUSES } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { byChipNumber, cx, digits } from '../lib/utils'
 import { tabSorter, TAB_ORDERS, useWarmOrder } from '../lib/warmOrder'
 // abas com a opção de ordenar pelo tempo que o chip está nela
 const WARM_SORT_TABS = ['desconectado', 'em_analise']
 
-export function StatusTabsBar({ value, onChange }) {
+/** `so`: filtro opcional; as contagens das abas passam a valer só para os chips que passam nele */
+export function StatusTabsBar({ value, onChange, so }) {
   const { derived } = useStore()
   return (
     <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
       {['desconectado', 'em_analise', 'restricao'].map((k) => STATUS[k]).concat(DISCARDED).map((s) => {
-        const n = derived.byStatus[s.key]?.length ?? 0
+        const chips = derived.byStatus[s.key] ?? []
+        const n = so ? chips.filter(so).length : chips.length
         const active = value === s.key
         return (
           <button key={s.key} onClick={() => onChange(s.key)}
@@ -77,7 +79,12 @@ export function FilterBar({ f, offers }) {
 
 export default function ChipsView({ status, setStatus }) {
   const { data, derived } = useStore()
-  const list = derived.byStatus[status] ?? []
+  const todos = derived.byStatus[status] ?? []
+  // Status: "só chips fortes" vale ao trocar entre Desconectados, Em análise, Restrição e Reposição (na Leona não aparece)
+  const [soFortes, setSoFortes] = useState(false)
+  const fortesLigado = soFortes && status !== 'ativo'
+  const nFortes = todos.filter(showsStrong).length
+  const list = useMemo(() => (fortesLigado ? todos.filter(showsStrong) : todos), [todos, fortesLigado])
   const f = useChipFilter(list)
   const offers = [...new Set(data.chips.map((c) => c.offer).filter(Boolean))].sort()
   const [order, changeOrder] = useWarmOrder(status)
@@ -89,12 +96,21 @@ export default function ChipsView({ status, setStatus }) {
   return (
     <div className="space-y-3">
       {/* a Leona tem as próprias abas (Leona, Descanso, Caídos); aqui ficam só os status */}
-      {status !== 'ativo' && <StatusTabsBar value={status} onChange={setStatus} />}
+      {status !== 'ativo' && <StatusTabsBar value={status} onChange={setStatus} so={fortesLigado ? showsStrong : undefined} />}
       <FilterBar f={f} offers={offers} />
       {canWarmSort && (
         <div className="w-full sm:w-64"><Select value={order} onChange={(e) => changeOrder(e.target.value)} options={TAB_ORDERS} /></div>
       )}
-      <OperationPills list={list} f={f} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        {status !== 'ativo' && (
+          <button type="button" aria-pressed={soFortes} onClick={() => setSoFortes((x) => !x)}
+            className={cx('flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ring-1 transition',
+              soFortes ? 'bg-blue-500 text-white ring-blue-500 font-semibold' : 'ring-blue-500/40 text-blue-300 hover:bg-blue-500/10')}>
+            💎 Chips Fortes<span className={cx('rounded-full px-1.5 tabular-nums', soFortes ? 'bg-black/20' : 'bg-white/10')}>{nFortes}</span>
+          </button>
+        )}
+        <OperationPills list={list} f={f} />
+      </div>
       {status === 'em_analise' && derived.overdueAnalysis.length > 0 && (
         <div className="rounded-xl bg-red-500/10 ring-1 ring-red-500/40 p-3 text-sm text-red-200">
           ⚠ {derived.overdueAnalysis.length} número(s) há mais de {data.settings.analysis_alert_hours ?? 30}h em análise sem reconectar — o grupo do Telegram é avisado.
@@ -103,7 +119,7 @@ export default function ChipsView({ status, setStatus }) {
       {sorted.length ? (
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{sorted.map((c) => <ChipCard key={c.id} chip={c} />)}</div>
       ) : (
-        <Empty>Nenhum chip em <b className={st.text}>{st.label}</b>{f.q || f.platform || f.offer ? ' com esses filtros' : ''}.</Empty>
+        <Empty>Nenhum chip em <b className={st.text}>{st.label}</b>{f.q || f.platform || f.offer || fortesLigado ? ' com esses filtros' : ''}.</Empty>
       )}
     </div>
   )
