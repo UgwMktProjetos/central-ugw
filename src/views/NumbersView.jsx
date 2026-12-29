@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import ImportModal from '../components/ImportModal'
 import { useFlows } from '../components/flows'
 import { Button, Card, Input, Select, StatusPill, StrongTag } from '../components/ui'
-import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
+import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, seenToday, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
 import { emailDoChip, numeroDoChip, useEmails } from '../lib/emails'
@@ -140,6 +140,7 @@ export default function NumbersView() {
       life: (r) => r.life ?? -1,
       drops: (r) => r.st.drops,
       lastDrop: (r) => r.st.lastDrop || '',
+      visto: (r) => r.c.visto_em || '',
       recharge: (r) => r.c.recharge_due_at || '9999',
       cost: (r) => Number(r.c.cost) || 0,
       assignee: (r) => derived.memberName(r.c.assignee_id),
@@ -217,6 +218,15 @@ export default function NumbersView() {
       },
     },
     { key: 'lastDrop', label: 'Última Queda', render: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '—') },
+    {
+      // última vez que alguém clicou em "Marcar como Visto Hoje" na ficha do chip; em rosa quando foi hoje
+      key: 'visto', label: 'Visto no Dia', render: (r) => (r.c.visto_em ? (
+        <span className={cx('whitespace-nowrap', seenToday(r.c) && 'text-pink-300 font-semibold')}
+          title={`Visto em ${fmtDateTime(r.c.visto_em)}${r.c.visto_por ? ' por ' + derived.memberName(r.c.visto_por) : ''}`}>
+          {seenToday(r.c) && '👁 '}{fmtDate(r.c.visto_em)}
+        </span>
+      ) : '—'),
+    },
     { key: 'operation', label: 'Operação', render: (r) => sourceOf(r.c) || '—' },
     { key: 'drops', label: 'Quedas', num: true, render: (r) => r.st.drops },
     { key: 'recharge', label: 'Recarga Vence', render: (r) => (r.c.recharge_due_at ? fmtDate(r.c.recharge_due_at) : '—') },
@@ -238,6 +248,7 @@ export default function NumbersView() {
       { label: 'Duas Etapas', get: (r) => (r.c.duas_etapas_em ? 'Sim' : 'Falta') },
       ...(comEmail ? [{ label: 'E-mail', get: (r) => emailDe[r.c.id]?.endereco ?? '' }, { label: 'E-mail Cadastrado', get: (r) => (r.c.email_cadastrado_em ? 'Sim' : emailDe[r.c.id] ? 'Falta' : '') }] : []),
       { label: 'Última Queda', get: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '') },
+      { label: 'Visto no Dia', get: (r) => (r.c.visto_em ? fmtDate(r.c.visto_em) : '') },
       { label: 'Problemas', get: (r) => r.c.notes },
       { label: 'Características', get: (r) => r.c.caracteristicas },
     ])
