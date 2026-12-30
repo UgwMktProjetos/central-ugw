@@ -216,7 +216,9 @@ async function syncLeona(operation: string, token: string) {
       continue
     }
     const link = { operation, platform: 'Leona', connection_ref: c.ref }
-    if (c.connected && chip.status !== 'ativo') { await setStatus(chip.id, 'ativo', link); up++ }
+    // Em Análise, Restrição e os demais são marcados à mão: a Leona mostra "conectado" mesmo com o número
+    // em análise (API oficial), então só volta sozinho para ativo quem estava desconectado ou em estoque.
+    if (c.connected && (chip.status === 'desconectado' || chip.status === 'estoque')) { await setStatus(chip.id, 'ativo', link); up++ }
     else if (!c.connected && (chip.status === 'ativo' || chip.status === 'estoque')) { await setStatus(chip.id, 'desconectado', link); down++ }
     else if (chip.operation !== operation || chip.connection_ref !== c.ref) {
       await admin.from('chips').update(link).eq('id', chip.id)
