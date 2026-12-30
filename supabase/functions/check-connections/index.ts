@@ -216,9 +216,10 @@ async function syncLeona(operation: string, token: string) {
       continue
     }
     const link = { operation, platform: 'Leona', connection_ref: c.ref }
-    // Em Análise, Restrição e os demais são marcados à mão: a Leona mostra "conectado" mesmo com o número
-    // em análise (API oficial), então só volta sozinho para ativo quem estava desconectado ou em estoque.
-    if (c.connected && (chip.status === 'desconectado' || chip.status === 'estoque')) { await setStatus(chip.id, 'ativo', link); up++ }
+    // Conectou na Leona → ativo (regra do Vinícius). Exceção: na API oficial (meta_cloud) a Leona mostra
+    // "conectado" mesmo com o número em análise, então um chip em análise/restrição na API oficial só volta à mão.
+    const oficial = String((c.raw as any)?.api_provider ?? '') === 'meta_cloud'
+    if (c.connected && chip.status !== 'ativo' && !(oficial && (chip.status === 'em_analise' || chip.status === 'restricao'))) { await setStatus(chip.id, 'ativo', link); up++ }
     else if (!c.connected && (chip.status === 'ativo' || chip.status === 'estoque')) { await setStatus(chip.id, 'desconectado', link); down++ }
     else if (chip.operation !== operation || chip.connection_ref !== c.ref) {
       await admin.from('chips').update(link).eq('id', chip.id)
