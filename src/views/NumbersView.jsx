@@ -31,11 +31,6 @@ function loadHidden() {
   return DEFAULT_HIDDEN
 }
 
-// WhatsApp atualizado / desatualizado (null = não informado)
-const WHATS_OPTS = [{ value: '', label: '—' }, { value: 'sim', label: '✅ Atualizado' }, { value: 'nao', label: '⚠️ Desatualizado' }]
-const whatsValue = (c) => (c.whats_atualizado === true ? 'sim' : c.whats_atualizado === false ? 'nao' : '')
-const whatsLabel = (c) => (c.whats_atualizado === true ? 'Atualizado' : c.whats_atualizado === false ? 'Desatualizado' : '')
-
 // E-mail planejado (aba E-mails) e se já foi cadastrado no WhatsApp do chip
 const DUAS_FILTROS = [{ value: '', label: 'Duas Etapas: Todos' }, { value: 'falta', label: 'Duas Etapas: Falta Cadastrar' }, { value: 'ok', label: 'Duas Etapas: Cadastrado' }]
 const EMAIL_FILTROS = [{ value: '', label: 'E-mail: Todos' }, { value: 'falta', label: 'E-mail: Falta Cadastrar' }, { value: 'ok', label: 'E-mail: Cadastrado' }]
@@ -137,7 +132,6 @@ export default function NumbersView() {
       wa_account: (r) => (r.c.wa_account || '~').toLowerCase(),
       offer: (r) => (r.c.offer || '').toLowerCase(),
       celular: (r) => r.c.celular || '~',
-      whats: (r) => ({ nao: 0, sim: 1, '': 2 })[whatsValue(r.c)],
       activated: (r) => r.c.activated_at || '',
       life: (r) => r.life ?? -1,
       drops: (r) => r.st.drops,
@@ -181,16 +175,6 @@ export default function NumbersView() {
     },
     { key: 'celular', label: 'Celular', render: (r) => (r.c.celular ? celularLabel(r.c.celular) : blank(r.c)) },
     { key: 'wa_account', label: 'Conta WB', render: (r) => r.c.wa_account || '—' },
-    {
-      key: 'whats', label: 'WhatsApp', render: (r) => (
-        <select value={whatsValue(r.c)} onClick={(e) => e.stopPropagation()} title="WhatsApp atualizado ou desatualizado"
-          onChange={(e) => { const v = e.target.value; actions.updateChip(r.c.id, { whats_atualizado: v === 'sim' ? true : v === 'nao' ? false : null }, 'WhatsApp marcado como ' + (WHATS_OPTS.find((o) => o.value === v)?.label ?? '—')) }}
-          className={cx('rounded-lg bg-transparent px-1.5 py-0.5 text-xs ring-1 cursor-pointer',
-            r.c.whats_atualizado === true ? 'text-emerald-300 ring-emerald-500/30' : r.c.whats_atualizado === false ? 'text-amber-300 ring-amber-500/40' : 'text-slate-500 ring-white/10')}>
-          {WHATS_OPTS.map((o) => <option key={o.value} value={o.value} className="bg-[#1a1a1a] text-slate-200">{o.label}</option>)}
-        </select>
-      ),
-    },
     {
       key: 'duas', label: 'Duas Etapas', render: (r) => {
         const ok = !!r.c.duas_etapas_em
@@ -246,7 +230,6 @@ export default function NumbersView() {
       { label: 'Situação', get: (r) => statusLabel(r.c) },
       { label: 'Celular', get: (r) => r.c.celular || '' },
       { label: 'Conta WB', get: (r) => r.c.wa_account },
-      { label: 'WhatsApp', get: (r) => whatsLabel(r.c) },
       { label: 'Duas Etapas', get: (r) => (r.c.duas_etapas_em ? 'Sim' : 'Falta') },
       ...(comEmail ? [{ label: 'E-mail', get: (r) => emailDe[r.c.id]?.endereco ?? '' }, { label: 'E-mail Cadastrado', get: (r) => (r.c.email_cadastrado_em ? 'Sim' : emailDe[r.c.id] ? 'Falta' : '') }] : []),
       { label: 'Última Queda', get: (r) => (r.st.lastDrop ? fmtDateTime(r.st.lastDrop) : '') },

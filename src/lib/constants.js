@@ -151,7 +151,8 @@ export const aparelhoDe = capDe
 export function celularLista() {
   const out = ['A', 'B', 'C', 'D', 'E', 'F']
   for (const v of [...FROTA.keys(), ...APARELHOS.map((a) => a.value)]) if (!out.includes(v)) out.push(v)
-  return out
+  // ordem crescente pelo nome que aparece na tela, com números comparados como número (CEL 8 < CEL 10 < CEL 101)
+  return out.sort((x, y) => celularLabel(x).localeCompare(celularLabel(y), 'pt-BR', { numeric: true, sensitivity: 'base' }))
 }
 /** "Celular A" para as letras; nome do aparelho para os novos (ex.: "Moto G5s") */
 export function celularLabel(v) {
