@@ -4,7 +4,7 @@
 // O número de cada perfil vem do chip ligado a ele (chips.number). Sem as tabelas (modo demonstração ou
 // script ainda não rodado), guarda neste navegador.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { APARELHOS } from './constants'
+import { APARELHOS, registrarFrota } from './constants'
 import { supabase } from './backendSupabase'
 import { IS_DEMO, useStore } from './store'
 import { uid } from './utils'
@@ -241,4 +241,40 @@ export function useFrota() {
   }, [bruto, data.chips])
 
   return { frota, act, local: store.local, semTabela }
+}
+
+// ---------------------------------------------------------------- lista de celulares para o campo Celular
+// Lê os aparelhos da Frota uma vez (e de novo quando a Frota muda) e registra em constants, para que o
+// seletor de Celular e os nomes mostrem todos os aparelhos cadastrados, não só a lista fixa antiga.
+let carregando = null
+const ouvintes = new Set()
+let versao = 0
+async function carregarCelulares() {
+  if (IS_DEMO || !supabase) return
+  try {
+    const lista = await q(supabase.from('aparelhos').select('codigo, modelo, limite_perfis, observacoes, ordem').order('ordem').order('modelo'))
+    registrarFrota(lista)
+    versao++
+    ouvintes.forEach((fn) => fn(versao))
+  } catch { /* sem a tabela: fica a lista fixa */ }
+}
+/** devolve um número que muda quando a lista de celulares muda (use para redesenhar) */
+export function useCelulares() {
+  const { derived } = useStore()
+  const logado = !!derived?.me
+  const [v, setV] = useState(versao)
+  useEffect(() => {
+    ouvintes.add(setV)
+    if (logado && !carregando) {
+      carregando = carregarCelulares()
+      if (supabase && !IS_DEMO) {
+        let t
+        supabase.channel('celulares-frota')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'aparelhos' }, () => { clearTimeout(t); t = setTimeout(carregarCelulares, 300) })
+          .subscribe()
+      }
+    }
+    return () => { ouvintes.delete(setV) }
+  }, [logado])
+  return v
 }

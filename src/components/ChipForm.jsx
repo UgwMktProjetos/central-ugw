@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CELULAR_OPTIONS, STAGES } from '../lib/constants'
+import { celularOptions, STAGES } from '../lib/constants'
+import { useCelulares } from '../lib/frota'
 import { normalizePhone } from '../lib/importSheet'
 import { useStore } from '../lib/store'
 import { addDaysISO, digits, fmtPhone } from '../lib/utils'
@@ -18,6 +19,7 @@ const phoneKey = (n) => { let d = digits(n); if (d.length >= 12 && d.startsWith(
 /** Ficha do chip. Sem `chip` = adicionar número (formulário curto, com as colunas de "Todos os números"). */
 export default function ChipForm({ chip, onClose, onSaved }) {
   const { data, actions } = useStore()
+  useCelulares()
   const isNew = !chip
   const [f, setF] = useState(() => (chip
     ? { ...EMPTY, ...Object.fromEntries(Object.entries(chip).map(([k, v]) => [k, v ?? ''])), stage: chip.stage || 'novo' }
@@ -72,7 +74,7 @@ export default function ChipForm({ chip, onClose, onSaved }) {
 
         {showStage && <Field label="Etapa (Estoque)"><Select value={f.stage} onChange={set('stage')} options={STAGES.map((s) => ({ value: s.key, label: s.label }))} /></Field>}
 
-        <Field label="Celular"><Select value={f.celular} onChange={set('celular')} options={CELULAR_OPTIONS} /></Field>
+        <Field label="Celular"><Select value={f.celular} onChange={set('celular')} options={celularOptions()} /></Field>
         <Field label="Conta WB"><Input value={f.wa_account} onChange={set('wa_account')} placeholder="WB 32" /></Field>
 
         {!isNew && (

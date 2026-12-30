@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react'
 import ImportModal from '../components/ImportModal'
 import { useFlows } from '../components/flows'
 import { Button, Card, Input, Select, StatusPill, StrongTag } from '../components/ui'
-import { APARELHOS, CELULARES, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, seenToday, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
+import { aparelhoDe, celularLista, celularLabel, ALL_STATUSES, baseStatus, inStatus, isQuebraGalho, isStrong, isWarming, seenToday, showsStrong, sourceOf, STAGE, STATUS } from '../lib/constants'
 import { usePref } from '../lib/prefs'
 import { useStore } from '../lib/store'
+import { useCelulares } from '../lib/frota'
 import { emailDoChip, numeroDoChip, useEmails } from '../lib/emails'
 import { cx, daysSince, digits, downloadFile, fmtDate, fmtDateTime, fmtPhone, toCSV, todayISO } from '../lib/utils'
 
@@ -55,6 +56,7 @@ function naSituacao(c, marcadas) {
 
 export default function NumbersView() {
   const { data, derived, actions } = useStore()
+  useCelulares()
   const flows = useFlows()
   const [q, setQ] = useState('')
   // filtros, ordem e colunas ficam salvos no perfil de cada usuário
@@ -284,15 +286,15 @@ export default function NumbersView() {
       {/* aparelhos: quantos chips em cada um (e quantos WhatsApps ele comporta) — toque para filtrar */}
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="text-slate-500 mr-1">📱 Aparelhos:</span>
-        {[...CELULARES, '-'].map((k) => {
+        {[...celularLista(), '-'].map((k) => {
           const n = data.chips.filter((c) => c.status !== 'perdido' && (k === '-' ? !c.celular : c.celular === k)).length
-          const cap = APARELHOS.find((a) => a.value === k)
+          const cap = aparelhoDe(k)
           if (k === '-' && !n) return null
-          const cheio = cap && n >= cap.whats
+          const cheio = cap?.whats && n >= cap.whats
           return (
-            <button key={k} aria-pressed={aparelhos.includes(k)} onClick={() => setAparelho(alterna(k))} title={cap ? `${cap.label}: ${cap.whats} WhatsApp(s) — ${cap.info}` : undefined}
+            <button key={k} aria-pressed={aparelhos.includes(k)} onClick={() => setAparelho(alterna(k))} title={cap ? `${cap.label}${cap.whats ? `: ${cap.whats} WhatsApp(s)` : ''}${cap.info ? ` — ${cap.info}` : ''}` : undefined}
               className={cx('rounded-full px-2.5 py-1 ring-1', aparelhos.includes(k) ? 'bg-white text-black ring-white' : 'ring-white/10 text-slate-400 hover:text-slate-200')}>
-              {k === '-' ? 'Sem celular' : celularLabel(k)} <b className={cx(!aparelhos.includes(k) && cheio && 'text-amber-300')}>{n}{cap ? '/' + cap.whats : ''}</b>
+              {k === '-' ? 'Sem celular' : celularLabel(k)} <b className={cx(!aparelhos.includes(k) && cheio && 'text-amber-300')}>{n}{cap?.whats ? '/' + cap.whats : ''}</b>
             </button>
           )
         })}
