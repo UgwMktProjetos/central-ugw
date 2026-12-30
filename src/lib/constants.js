@@ -133,17 +133,44 @@ export const APARELHOS = [
   { value: 'J2C', label: 'Galaxy J2 Core', whats: 1, info: 'Android Go · 1 WhatsApp' },
 ]
 export const CELULARES = ['A', 'B', 'C', 'D', 'E', 'F', ...APARELHOS.map((a) => a.value)]
+// Aparelhos cadastrados na Frota (tabela public.aparelhos). A Frota é quem manda: o campo Celular aceita
+// qualquer código cadastrado lá. Preenchido por useCelulares() (lib/frota.js) ao abrir a Central.
+const FROTA = new Map()
+export function registrarFrota(lista) {
+  FROTA.clear()
+  for (const a of lista ?? []) FROTA.set(a.codigo, a)
+}
+const capDe = (v) => {
+  const f = FROTA.get(v)
+  if (f) return { value: v, label: f.modelo, whats: f.limite_perfis ?? null, info: f.observacoes ?? '' }
+  return APARELHOS.find((a) => a.value === v) ?? null
+}
+/** aparelho do código (da Frota, ou da lista fixa antiga): { value, label, whats, info } */
+export const aparelhoDe = capDe
+/** todos os códigos: letras A–F, aparelhos da lista fixa e os cadastrados na Frota (na ordem da Frota) */
+export function celularLista() {
+  const out = ['A', 'B', 'C', 'D', 'E', 'F']
+  for (const v of [...FROTA.keys(), ...APARELHOS.map((a) => a.value)]) if (!out.includes(v)) out.push(v)
+  return out
+}
 /** "Celular A" para as letras; nome do aparelho para os novos (ex.: "Moto G5s") */
 export function celularLabel(v) {
   if (!v) return ''
-  return APARELHOS.find((a) => a.value === v)?.label ?? 'Celular ' + v
+  return capDe(v)?.label ?? 'Celular ' + v
 }
-/** opções do seletor de Celular: "—", letras e aparelhos com a capacidade */
-export const CELULAR_OPTIONS = [
-  { value: '', label: '—' },
-  ...CELULARES.filter((v) => !APARELHOS.some((a) => a.value === v)).map((v) => ({ value: v, label: 'Celular ' + v })),
-  ...APARELHOS.map((a) => ({ value: a.value, label: `${a.label} — ${a.whats} WhatsApp${a.whats > 1 ? 's' : ''} (${a.info})` })),
-]
+/** opções do seletor de Celular: "—", letras e aparelhos (Frota + lista fixa) com a capacidade */
+export function celularOptions() {
+  return [
+    { value: '', label: '—' },
+    ...celularLista().map((v) => {
+      const a = capDe(v)
+      if (!a) return { value: v, label: 'Celular ' + v }
+      const w = a.whats ? ` — ${a.whats} WhatsApp${a.whats > 1 ? 's' : ''}` : ''
+      return { value: v, label: `${a.label}${w}${a.info ? ` (${a.info})` : ''}` }
+    }),
+  ]
+}
+export const CELULAR_OPTIONS = celularOptions()
 // faixa padrão pelo número do chip: 1–35 F · 36–74 A · 75–115 B · 116–165 C · 166–205 D · 206–246 E
 export const CELULAR_RANGES = [[1, 35, 'F'], [36, 74, 'A'], [75, 115, 'B'], [116, 165, 'C'], [166, 205, 'D'], [206, 246, 'E']]
 export function celularFor(nickname) {

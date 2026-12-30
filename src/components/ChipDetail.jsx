@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CELULAR_OPTIONS, celularLabel, sourceOf, baseStatus, isQuebraGalho, isWarming, seenToday, warmDays } from '../lib/constants'
+import { celularOptions, celularLabel, sourceOf, baseStatus, isQuebraGalho, isWarming, seenToday, warmDays } from '../lib/constants'
+import { useCelulares } from '../lib/frota'
 import { EmailDoChip } from '../lib/emails'
 import { usePref } from '../lib/prefs'
 import { backend, IS_DEMO, useStore } from '../lib/store'
@@ -82,6 +83,7 @@ function Tile({ k, v }) {
 
 export default function ChipDetail({ chip, onClose }) {
   const { data, actions, derived, toast, user } = useStore()
+  useCelulares()
   const seen = seenToday(chip)
   const flows = useFlows()
   const [tab, setTab] = useState('ficha')
@@ -151,7 +153,7 @@ export default function ChipDetail({ chip, onClose }) {
         </Field>
         <Field label="Celular">
           <Select value={chip.celular ?? ''} onChange={(e) => actions.updateChip(chip.id, { celular: e.target.value || null }, 'Celular atualizado')}
-            options={CELULAR_OPTIONS} />
+            options={celularOptions()} />
         </Field>
         <Field label="Conta WB">
           <Input key={chip.id + (chip.wa_account ?? '')} defaultValue={chip.wa_account ?? ''} placeholder="WB 32"
